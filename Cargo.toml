@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/sim-core", "crates/gravity-sandbox", "crates/subhalo-finder", "crates/cosmo-analysis"]
+members = ["crates/cosmo3d", "crates/subfind3d", "crates/sim-core", "crates/gravity-sandbox", "crates/subhalo-finder", "crates/cosmo-analysis"]
 
 [profile.dev]
 opt-level = 1

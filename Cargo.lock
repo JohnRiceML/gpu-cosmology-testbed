@@ -391,6 +391,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "cosmo3d"
+version = "0.1.0"
+dependencies = [
+ "bytemuck",
+ "num-complex",
+ "pollster",
+ "rayon",
+ "rustfft",
+ "wgpu",
+]
+
+[[package]]
 name = "crc32fast"
 version = "1.5.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1069,6 +1081,7 @@ version = "0.4.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "73f88a1307638156682bada9d7604135552957b7818057dcef22705b4d509495"
 dependencies = [
+ "bytemuck",
  "num-traits",
 ]
 
@@ -1987,6 +2000,14 @@ name = "strict-num"
 version = "0.1.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "6637bab7722d379c8b41ba849228d680cc12d0a45ba1fa2b48f2a30577a06731"
+
+[[package]]
+name = "subfind3d"
+version = "0.1.0"
+dependencies = [
+ "rayon",
+ "serde_json",
+]
 
 [[package]]
 name = "subhalo-finder"

@@ -233,6 +233,11 @@ pub struct Renderer {
     cosmo_last: (bool, bool),
     bloom_strength: f32,
     surface_errors: u64,
+    /// Simulate without rendering or presenting (science / experiment runs): presenting on the
+    /// queue that runs the P3M step made the adaptive runs differ at f32 roundoff from run to
+    /// run (measured: first |g|max difference after ~150 steps); compute-only runs are
+    /// bit-identical. See `set_compute_only`.
+    compute_only: bool,
     gpu_errors: Arc<std::sync::atomic::AtomicU64>,
     acquiring: Arc<std::sync::atomic::AtomicBool>,
     device_lost: Arc<std::sync::atomic::AtomicBool>,
@@ -677,6 +682,7 @@ impl Renderer {
             cosmo_last: (false, false),
             bloom_strength: BLOOM_STRENGTH,
             surface_errors: 0,
+            compute_only: false,
             gpu_errors,
             acquiring,
             device_lost,
@@ -1004,7 +1010,7 @@ impl Renderer {
                 let c = self.cosmo.as_mut().unwrap();
                 c.encode(&self.device, &self.queue, &mut enc, &step, &|_| None);
                 self.queue.submit(Some(enc.finish()));
-                c.after_submit();
+                c.after_submit(&self.device);
                 let _ = self.device.poll(wgpu::PollType::wait_indefinitely());
                 a = a2;
             }
@@ -1036,7 +1042,7 @@ impl Renderer {
         )
     }
 
-    /// Latest GPU step maxima (science-mode CFL), 1-2 steps late.
+    /// Maxima of the last executed GPU step (science-mode CFL; read synchronously).
     pub fn cosmo_stats(&self) -> Option<crate::cosmo::StepStats> {
         self.cosmo.as_ref().and_then(|c| c.last_stats)
     }
@@ -1064,6 +1070,11 @@ impl Renderer {
         let r = c.force_test(&self.device, &self.queue, eps, radii);
         self.cosmo = None;
         r
+    }
+
+    /// Skip the render passes and presentation (the simulation still runs every frame).
+    pub fn set_compute_only(&mut self, on: bool) {
+        self.compute_only = on;
     }
 
     pub fn stop_cosmo(&mut self) {
@@ -1323,7 +1334,7 @@ impl Renderer {
         // available (minimized / occluded / lost surface), so unattended science runs never stall
         // on presentation; only the render passes are skipped.
         let mut reconfigure_after = false;
-        let surface_tex = if self.config.width == 0 || self.config.height == 0 {
+        let surface_tex = if self.compute_only || self.config.width == 0 || self.config.height == 0 {
             None
         } else {
             self.acquiring.store(true, std::sync::atomic::Ordering::Release);
@@ -1551,7 +1562,7 @@ impl Renderer {
         }
         if self.cosmo_on {
             if let Some(c) = self.cosmo.as_mut() {
-                c.after_submit();
+                c.after_submit(&self.device);
             }
         }
     }

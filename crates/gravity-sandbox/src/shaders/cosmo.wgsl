@@ -314,11 +314,36 @@ fn deposit(@builtin(global_invocation_id) gid: vec3<u32>, @builtin(num_workgroup
     let f = g - b;
     let ix = i32(b.x);
     let iy = i32(b.y);
-    let s = f32(cp.units);
-    add_mass(ix, iy, u32(round((1.0 - f.x) * (1.0 - f.y) * s)));
-    add_mass(ix + 1, iy, u32(round(f.x * (1.0 - f.y) * s)));
-    add_mass(ix, iy + 1, u32(round((1.0 - f.x) * f.y * s)));
-    add_mass(ix + 1, iy + 1, u32(round(f.x * f.y * s)));
+    let w = cic_units(f, cp.units);
+    add_mass(ix, iy, w.x);
+    add_mass(ix + 1, iy, w.y);
+    add_mass(ix, iy + 1, w.z);
+    add_mass(ix + 1, iy + 1, w.w);
+}
+
+// 1 if remainder rj (corner j) ranks before ri (corner i): larger first, ties to the lower index.
+fn ranks_before(rj: f32, ri: f32, j_below_i: bool) -> i32 {
+    return select(0, 1, rj > ri || (rj == ri && j_below_i));
+}
+
+// CIC weights (corners 00, 10, 01, 11) in fixed-point units that sum to exactly `units`:
+// largest-remainder rounding (floor every weight, then give the d = units - sum(floor) leftover
+// units to the d largest remainders, ties to the lower corner index). Integer, per particle,
+// so the atomic deposit stays order-independent; each weight is within 3/4 unit of the exact
+// one (the optimum for 4 integer weights with a fixed sum). Mirrored on the CPU by
+// cosmo::cic_units (unit test cic_units_exact_sum).
+fn cic_units(f: vec2<f32>, units: u32) -> vec4<u32> {
+    let s = f32(units);
+    let x = vec4<f32>((1.0 - f.x) * (1.0 - f.y) * s, f.x * (1.0 - f.y) * s, (1.0 - f.x) * f.y * s, f.x * f.y * s);
+    let fl = floor(x);
+    let r = x - fl;
+    let w = vec4<u32>(fl);
+    let d = i32(units) - i32(w.x + w.y + w.z + w.w);
+    let k0 = ranks_before(r.y, r.x, false) + ranks_before(r.z, r.x, false) + ranks_before(r.w, r.x, false);
+    let k1 = ranks_before(r.x, r.y, true) + ranks_before(r.z, r.y, false) + ranks_before(r.w, r.y, false);
+    let k2 = ranks_before(r.x, r.z, true) + ranks_before(r.y, r.z, true) + ranks_before(r.w, r.z, false);
+    let k3 = ranks_before(r.x, r.w, true) + ranks_before(r.y, r.w, true) + ranks_before(r.z, r.w, true);
+    return w + vec4<u32>(select(0u, 1u, k0 < d), select(0u, 1u, k1 < d), select(0u, 1u, k2 < d), select(0u, 1u, k3 < d));
 }
 
 // Forward row FFT of rho / rho_mean (reading the fixed-point grid also clears it).

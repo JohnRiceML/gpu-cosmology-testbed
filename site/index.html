@@ -1,0 +1,1937 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Finder Depth, Aperture and Warm Dark Matter</title>
+<meta name="description" content="Interactive explainer: how a halo finder's depth and aperture set an exclusive-bound-mass bias between matched cold and warm dark matter haloes, from two- and three-dimensional GPU simulations (paper v5.2).">
+<meta name="color-scheme" content="dark light">
+<script>
+  (function () {
+    try { var t = localStorage.getItem('theme'); if (t === 'light' || t === 'dark') document.documentElement.setAttribute('data-theme', t); } catch (e) {}
+  })();
+</script>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Ccircle cx=%2216%22 cy=%2216%22 r=%2215%22 fill=%22%2307090F%22/%3E%3Ccircle cx=%2212%22 cy=%2216%22 r=%226%22 fill=%22%236EB2FF%22/%3E%3Ccircle cx=%2221%22 cy=%2216%22 r=%225%22 fill=%22%23FF9E44%22/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=Source+Serif+4:ital,opsz,wght@0,8..60,400..700;1,8..60,400..600&display=swap">
+<link rel="preload" href="assets/tl/poster_cdm.jpg" as="image">
+<style>
+:root{
+  --bg:#07090F;--bg-elev:#0E131F;--bg-subtle:#161E30;--border:#232D42;--border-ui:#47587A;
+  --ink:#F1F4FA;--ink-2:#B4BFD4;--ink-3:#8391AC;
+  --cdm:#6EB2FF;--cdm-soft:rgba(110,178,255,.16);--wdm:#FF9E44;--wdm-fill:#FF9E44;--wdm-soft:rgba(255,158,68,.16);
+  --depth:#4FD1B8;--depth-soft:rgba(79,209,184,.14);--counter:#F47280;--s2d:#B9A2FF;--s2d-soft:rgba(185,162,255,.16);
+  --ghost:rgba(180,191,212,.28);--plate:#05070C;--shadow:0 1px 0 rgba(255,255,255,.03) inset,0 18px 50px -24px rgba(0,0,0,.8);
+  --serif:"Source Serif 4",Georgia,"Times New Roman",serif;--sans:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;--ease:cubic-bezier(.22,1,.36,1);--radius:14px;
+  color-scheme:dark;
+}
+:root[data-theme="light"]{
+  --bg:#F8F7F4;--bg-elev:#FFFFFF;--bg-subtle:#EFECE6;--border:#DDD8CE;--border-ui:#767168;
+  --ink:#141821;--ink-2:#3C4556;--ink-3:#5C6578;
+  --cdm:#1A5FB4;--cdm-soft:rgba(26,95,180,.12);--wdm:#B85000;--wdm-fill:#D4620A;--wdm-soft:rgba(184,80,0,.12);
+  --depth:#0F766E;--depth-soft:rgba(15,118,110,.12);--counter:#B4233C;--s2d:#6741C9;--s2d-soft:rgba(103,65,201,.12);
+  --ghost:rgba(60,69,86,.22);--shadow:0 18px 40px -28px rgba(20,24,33,.35);color-scheme:light;
+}
+@media (prefers-color-scheme: light){
+  :root:not([data-theme="dark"]){
+    --bg:#F8F7F4;--bg-elev:#FFFFFF;--bg-subtle:#EFECE6;--border:#DDD8CE;--border-ui:#767168;
+    --ink:#141821;--ink-2:#3C4556;--ink-3:#5C6578;
+    --cdm:#1A5FB4;--cdm-soft:rgba(26,95,180,.12);--wdm:#B85000;--wdm-fill:#D4620A;--wdm-soft:rgba(184,80,0,.12);
+    --depth:#0F766E;--depth-soft:rgba(15,118,110,.12);--counter:#B4233C;--s2d:#6741C9;--s2d-soft:rgba(103,65,201,.12);
+    --ghost:rgba(60,69,86,.22);--shadow:0 18px 40px -28px rgba(20,24,33,.35);color-scheme:light;
+  }
+}
+*,*::before,*::after{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%;scroll-behavior:smooth;scroll-padding-top:72px}
+@media (prefers-reduced-motion: reduce){html{scroll-behavior:auto}*{transition-duration:0s!important;animation-duration:0s!important}}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--sans);font-size:1.04rem;line-height:1.65;font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased;overflow-x:hidden}
+a{color:inherit;text-decoration-color:var(--border-ui);text-underline-offset:3px}
+a:hover{text-decoration-color:currentColor}
+:focus-visible{outline:2px solid var(--wdm);outline-offset:3px;border-radius:4px}
+.skip{position:absolute;left:-999px;top:8px;z-index:100;background:var(--bg-elev);padding:.5rem .8rem;border-radius:8px}
+.skip:focus{left:8px}
+.mono,.num{font-family:var(--mono);font-variant-numeric:tabular-nums}
+.cdm{color:var(--cdm)}.wdm{color:var(--wdm)}.dep{color:var(--depth)}.ctr{color:var(--counter)}.d2{color:var(--s2d)}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+
+/* top bar */
+.bar{position:sticky;top:0;z-index:50;display:flex;align-items:center;gap:1rem;padding:.55rem clamp(16px,3vw,32px);
+  background:color-mix(in srgb,var(--bg) 82%,transparent);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-bottom:1px solid var(--border)}
+.brand{font-family:var(--serif);font-weight:600;font-size:1.02rem;white-space:nowrap;text-decoration:none;letter-spacing:-.01em}
+.brand span{color:var(--ink-3);font-weight:400}
+.navl{display:flex;gap:.15rem;overflow-x:auto;scrollbar-width:none;flex:1;min-width:0;mask-image:linear-gradient(90deg,#000 92%,transparent)}
+.navl::-webkit-scrollbar{display:none}
+.navl a{font-size:.84rem;color:var(--ink-2);text-decoration:none;padding:.4rem .6rem;border-radius:8px;white-space:nowrap}
+.navl a:hover,.navl a[aria-current="true"]{color:var(--ink);background:var(--bg-subtle)}
+.bar .act{display:flex;gap:.4rem;align-items:center}
+.iconbtn{display:inline-grid;place-items:center;width:40px;height:40px;border-radius:10px;border:1px solid var(--border);background:var(--bg-elev);color:var(--ink);cursor:pointer}
+.iconbtn:hover{border-color:var(--border-ui)}
+.iconbtn svg{width:18px;height:18px}
+.pill-link{font-size:.84rem;padding:.45rem .8rem;border-radius:999px;border:1px solid var(--border-ui);text-decoration:none;white-space:nowrap}
+@media (max-width:760px){.navl{display:none}.bar{justify-content:space-between}}
+
+/* layout */
+.wrap{max-width:1220px;margin:0 auto;padding:0 clamp(16px,3vw,32px)}
+.prose{max-width:66ch}
+section.sec{padding:clamp(56px,9vw,112px) 0 0}
+.eyebrow{font-family:var(--mono);font-size:.76rem;letter-spacing:.12em;text-transform:uppercase;color:var(--ink-3);margin:0 0 1rem}
+.eyebrow b{color:var(--depth);font-weight:500}
+h1,h2,h3{font-family:var(--serif);font-weight:600;color:var(--ink);text-wrap:balance}
+h1{font-size:clamp(2.4rem,5.8vw,4.6rem);line-height:1.04;letter-spacing:-.025em;margin:0 0 1.2rem;font-weight:600}
+h1 em,h2 em{font-style:italic;font-weight:500}
+h2{font-size:clamp(1.75rem,3.6vw,2.85rem);line-height:1.12;letter-spacing:-.02em;margin:0 0 1rem}
+h3{font-size:1.25rem;line-height:1.25;margin:2rem 0 .6rem;letter-spacing:-.01em}
+.lede{font-size:clamp(1.08rem,1.4vw,1.28rem);line-height:1.6;color:var(--ink-2);margin:0 0 1.2rem}
+p{margin:0 0 1rem}
+.secnum{font-family:var(--mono);color:var(--ink-3);font-size:.8rem;letter-spacing:.1em}
+.take{border-left:3px solid var(--depth);padding:.2rem 0 .2rem 1rem;margin:1.4rem 0;color:var(--ink);font-family:var(--serif);font-size:1.18rem;line-height:1.5}
+.small{font-size:.86rem;color:var(--ink-3);line-height:1.55}
+.cap{font-size:.86rem;color:var(--ink-3);line-height:1.55;margin:.8rem 0 0;max-width:80ch}
+.cap b{color:var(--ink-2);font-weight:600}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(16px,2.5vw,28px)}
+@media (max-width:900px){.grid2{grid-template-columns:1fr}}
+
+/* hero */
+.hero{padding:clamp(40px,7vw,88px) 0 0;position:relative}
+.hero .dek{font-size:clamp(1.1rem,1.6vw,1.34rem);color:var(--ink-2);max-width:60ch;margin:0 0 2rem;line-height:1.55}
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1px;background:var(--border);border:1px solid var(--border);border-radius:var(--radius);overflow:hidden;margin:2.2rem 0 0}
+.stat{background:var(--bg-elev);padding:1.1rem 1.2rem 1.15rem}
+.stat .v{font-family:var(--mono);font-size:clamp(1.15rem,2vw,1.5rem);font-weight:500;letter-spacing:-.02em;display:block;margin-bottom:.35rem;white-space:nowrap}
+.stat .k{font-size:.86rem;color:var(--ink-2);line-height:1.45;display:block}
+@media (max-width:900px){.stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:440px){.stats{grid-template-columns:1fr}}
+.hero-links{display:flex;flex-wrap:wrap;gap:.6rem;margin-top:1.6rem}
+.btn{display:inline-flex;align-items:center;gap:.5rem;min-height:44px;padding:.55rem 1rem;border-radius:10px;border:1px solid var(--border-ui);background:var(--bg-elev);color:var(--ink);font:500 .92rem var(--sans);cursor:pointer;text-decoration:none}
+.btn:hover{border-color:var(--ink-3)}
+.btn.primary{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.btn svg{width:16px;height:16px}
+
+/* stages and panels */
+.stage{background:var(--bg-elev);border:1px solid var(--border);border-radius:calc(var(--radius) + 4px);box-shadow:var(--shadow);padding:clamp(12px,2vw,22px);margin:1.6rem 0 0}
+.panel{background:var(--bg-elev);border:1px solid var(--border);border-radius:var(--radius);padding:clamp(12px,2vw,18px)}
+.panel h4{margin:0 0 .5rem;font:600 .92rem var(--sans);color:var(--ink)}
+.plate{background:var(--plate);border-radius:12px;position:relative;overflow:hidden;color:#F1F4FA}
+.controls{display:flex;flex-wrap:wrap;align-items:center;gap:.55rem .8rem;margin:.9rem 0 0}
+.controls .grow{flex:1;min-width:160px}
+.ctl-label{font-size:.78rem;color:var(--ink-3);font-family:var(--mono);letter-spacing:.06em;text-transform:uppercase}
+.seg{display:inline-flex;background:var(--bg-subtle);border:1px solid var(--border);border-radius:11px;padding:3px;gap:2px;flex-wrap:wrap}
+.seg button{min-height:38px;min-width:44px;padding:.35rem .75rem;border:0;border-radius:8px;background:transparent;color:var(--ink-2);font:500 .86rem var(--sans);cursor:pointer;white-space:nowrap}
+.seg button:hover{color:var(--ink)}
+.seg button[aria-pressed="true"],.seg button[aria-selected="true"]{background:var(--bg-elev);color:var(--ink);box-shadow:0 0 0 1px var(--border-ui)}
+.seg button .sub{color:var(--ink-3);font-family:var(--mono);font-size:.74rem;margin-left:.3rem}
+.chk{display:inline-flex;align-items:center;gap:.45rem;font-size:.86rem;color:var(--ink-2);min-height:40px;cursor:pointer}
+.chk input{width:18px;height:18px;accent-color:var(--depth)}
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:44px;background:transparent;cursor:pointer;margin:0}
+input[type=range]::-webkit-slider-runnable-track{height:6px;border-radius:6px;background:linear-gradient(90deg,var(--fill,var(--depth)) var(--p,50%),var(--bg-subtle) var(--p,50%));border:1px solid var(--border)}
+input[type=range]::-moz-range-track{height:6px;border-radius:6px;background:var(--bg-subtle);border:1px solid var(--border)}
+input[type=range]::-moz-range-progress{height:6px;border-radius:6px;background:var(--fill,var(--depth))}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:22px;height:22px;border-radius:50%;background:var(--ink);border:3px solid var(--bg-elev);box-shadow:0 0 0 1px var(--border-ui),0 2px 8px rgba(0,0,0,.4);margin-top:-9px}
+input[type=range]::-moz-range-thumb{width:18px;height:18px;border-radius:50%;background:var(--ink);border:3px solid var(--bg-elev);box-shadow:0 0 0 1px var(--border-ui)}
+.badge{display:inline-flex;align-items:center;gap:.35rem;font:500 .76rem var(--mono);padding:.2rem .5rem;border-radius:6px;background:var(--bg-subtle);color:var(--ink-2);border:1px solid var(--border)}
+.readout{font-family:var(--mono);font-size:.84rem;color:var(--ink-2);line-height:1.6;min-height:1.6em}
+.readout b{color:var(--ink);font-weight:500}
+.legend{display:flex;flex-wrap:wrap;gap:.3rem 1rem;font-size:.82rem;color:var(--ink-2);margin:.4rem 0 0}
+.legend span{display:inline-flex;align-items:center;gap:.4rem}
+.legend svg{width:14px;height:14px;overflow:visible}
+.chart{width:100%;position:relative}
+.chart svg{display:block;width:100%;overflow:visible}
+.chart text{font-family:var(--sans);font-size:12px;fill:var(--ink-3)}
+.chart .axis line,.chart .axis path{stroke:var(--border-ui);stroke-width:1}
+.chart .grid line{stroke:var(--border);stroke-width:1}
+.chart .ref{stroke:var(--ink-3);stroke-dasharray:4 4;stroke-width:1}
+.chart .lab{fill:var(--ink-2);font-size:12.5px}
+.chart .title{fill:var(--ink);font-weight:600;font-size:13px}
+.note{display:flex;gap:.6rem;align-items:flex-start;background:var(--bg-subtle);border:1px solid var(--border);border-radius:10px;padding:.7rem .9rem;font-size:.88rem;color:var(--ink-2);line-height:1.5;margin:1rem 0 0}
+.note svg{flex:none;width:18px;height:18px;margin-top:2px;color:var(--depth)}
+.note.warn svg{color:var(--wdm)}
+
+/* time-lapse */
+.tl{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:clamp(14px,2vw,24px);align-items:start}
+@media (max-width:980px){.tl{grid-template-columns:1fr}}
+.tl-view{aspect-ratio:1/1;width:100%;max-width:760px;margin:0 auto;touch-action:pan-y;user-select:none;-webkit-user-select:none;cursor:ew-resize}
+.tl-view canvas{width:100%;height:100%;display:block}
+.tl-view .tag{position:absolute;top:12px;font:600 .74rem var(--mono);letter-spacing:.1em;padding:.3rem .55rem;border-radius:6px;background:rgba(5,7,12,.72);backdrop-filter:blur(4px);pointer-events:none;transition:opacity .2s}
+.tl-view .tag.l{left:12px;color:#9CCBFF}.tl-view .tag.r{right:12px;color:#FFB877}
+.tl-view .hud{position:absolute;left:12px;bottom:12px;font:500 .8rem/1.5 var(--mono);background:rgba(5,7,12,.72);backdrop-filter:blur(4px);padding:.45rem .65rem;border-radius:8px;pointer-events:none}
+.tl-view .hud .t{color:#C8D2E6;font-size:.74rem}
+.tl-view .scale{position:absolute;right:12px;bottom:14px;font:500 .72rem var(--mono);color:#E6EBF5;text-align:center;pointer-events:none}
+.tl-view .scale i{display:block;height:3px;background:#E6EBF5;border-radius:2px;margin-top:4px}
+@media (max-width:560px){.tl-view .hud{font-size:.7rem;padding:.35rem .5rem}.tl-view .hud .t{display:none}.tl-view .tag{font-size:.66rem}}
+.tl-view .handle{position:absolute;top:0;bottom:0;width:2px;background:rgba(255,255,255,.9);box-shadow:0 0 12px rgba(0,0,0,.6);pointer-events:none;transform:translateX(-1px)}
+.tl-view .handle::after{content:"";position:absolute;top:50%;left:50%;width:34px;height:34px;margin:-17px 0 0 -17px;border-radius:50%;background:rgba(5,7,12,.75);border:2px solid #fff;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 7l-5 5 5 5M15 7l5 5-5 5'/%3E%3C/svg%3E");background-size:18px;background-position:center;background-repeat:no-repeat}
+.tl-view.blink .handle{display:none}
+.tl-view .loadbar{position:absolute;left:0;right:0;top:0;height:3px;background:transparent}
+.tl-view .loadbar i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--cdm),var(--wdm));transition:width .3s}
+.tl-side{display:flex;flex-direction:column;gap:14px}
+.tl-side .panel p{font-size:.9rem;color:var(--ink-2);margin:0 0 .6rem;line-height:1.55}
+.transport{display:flex;align-items:center;gap:.6rem;margin-top:.8rem}
+.play{width:48px;height:48px;border-radius:50%;border:0;background:var(--ink);color:var(--bg);display:grid;place-items:center;cursor:pointer;flex:none}
+.play svg{width:20px;height:20px}
+.scrub{flex:1;min-width:0}
+.scrub input{--fill:linear-gradient(90deg,#3a1d6e,#d4572f,#fbd36b)}
+.scrub input::-webkit-slider-runnable-track{background:linear-gradient(90deg,#5b2a86 0%,#c44a3a calc(var(--p,50%) * .7),#f6b74a var(--p,50%),var(--bg-subtle) var(--p,50%))}
+.timeaxis{display:flex;justify-content:space-between;font:500 .72rem var(--mono);color:var(--ink-3);margin-top:-6px}
+.clock{font-family:var(--mono);font-size:.84rem;color:var(--ink-2);display:grid;grid-template-columns:auto 1fr;gap:.1rem .8rem}
+.clock b{color:var(--ink);font-weight:500}
+
+/* 3D */
+.sky{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:clamp(14px,2vw,24px);align-items:start}
+@media (max-width:980px){.sky{grid-template-columns:1fr}}
+.sky-view{aspect-ratio:4/3;width:100%;touch-action:pan-y;cursor:grab}
+@media (max-width:560px){.sky-view{aspect-ratio:1/1}}
+.sky-view.active{touch-action:none}
+.sky-view.dragging{cursor:grabbing}
+.sky-view canvas{width:100%;height:100%;display:block;outline:none}
+.sky-view .gate{position:absolute;inset:auto 0 16px 0;display:flex;justify-content:center;pointer-events:none}
+.sky-view .gate button{pointer-events:auto}
+.sky-view .gate[hidden]{display:none}
+.sky-view .hint{position:absolute;left:12px;top:12px;font:500 .74rem var(--mono);color:#C8D2E6;background:rgba(5,7,12,.7);padding:.3rem .55rem;border-radius:6px;pointer-events:none}
+.sky-view .mtag{position:absolute;right:12px;top:12px;font:600 .74rem var(--mono);letter-spacing:.08em;padding:.3rem .55rem;border-radius:6px;background:rgba(5,7,12,.72);pointer-events:none}
+.sky-view .zoomb{position:absolute;right:12px;bottom:12px;display:flex;flex-direction:column;gap:6px}
+.sky-view .zoomb button{width:40px;height:40px;border-radius:10px;border:1px solid rgba(255,255,255,.2);background:rgba(5,7,12,.72);color:#fff;font:500 1.1rem var(--mono);cursor:pointer}
+.sky-view .fallback{position:absolute;inset:0;display:grid;grid-template-columns:1fr 1fr;gap:2px}
+.sky-view .fallback img{width:100%;height:100%;object-fit:cover}
+.morph-row{display:flex;align-items:center;gap:.6rem}
+.morph-row .end{font:600 .78rem var(--mono);letter-spacing:.06em}
+.morph-row input{--fill:linear-gradient(90deg,var(--cdm),var(--wdm))}
+.morph-row input::-webkit-slider-runnable-track{background:linear-gradient(90deg,var(--cdm),var(--wdm))}
+.presets{display:flex;flex-direction:column;gap:6px}
+.presets button{text-align:left;min-height:44px;padding:.5rem .75rem;border-radius:10px;border:1px solid var(--border);background:var(--bg-subtle);color:var(--ink);font:500 .86rem var(--sans);cursor:pointer;display:flex;justify-content:space-between;gap:.5rem;align-items:center}
+.presets button[aria-pressed="true"]{border-color:var(--depth);box-shadow:0 0 0 1px var(--depth) inset}
+.presets button .m{font:400 .74rem var(--mono);color:var(--ink-3)}
+.keyline{display:flex;flex-wrap:wrap;gap:.3rem .9rem;font-size:.8rem;color:var(--ink-2);margin-top:.5rem}
+.keyline i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:.35rem;vertical-align:-1px}
+
+/* twin */
+.twin-top{display:flex;flex-wrap:wrap;gap:.6rem 1rem;align-items:center;justify-content:space-between}
+.halos{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:12px}
+.halo{position:relative;background:var(--plate);border-radius:12px;aspect-ratio:1/1;overflow:hidden}
+.halo svg{width:100%;height:100%;display:block}
+.halo .t{position:absolute;left:10px;top:8px;font:600 .74rem var(--mono);letter-spacing:.08em}
+.halo .m{position:absolute;left:10px;bottom:8px;font:500 .74rem var(--mono);color:#C8D2E6}
+.bars{margin-top:14px;display:grid;gap:10px}
+.barrow{display:grid;grid-template-columns:48px 1fr;gap:10px;align-items:center}
+.barrow .who{font:600 .76rem var(--mono);letter-spacing:.06em}
+.bartrack{position:relative;height:30px;border-radius:7px;background:var(--bg-subtle);overflow:visible}
+.bartrack .seg-b{position:absolute;top:0;bottom:0;transition:left .35s var(--ease),width .35s var(--ease)}
+.bartrack .seg-b:first-child{border-radius:7px 0 0 7px}
+.bartrack .m200{position:absolute;top:-5px;bottom:-5px;width:2px;background:var(--ink);transition:left .35s var(--ease)}
+.bartrack .m200::after{content:"M200c";position:absolute;top:-16px;left:-18px;font:500 .64rem var(--mono);color:var(--ink-3)}
+.barrow+.barrow .m200::after{content:none}
+.barkey{display:flex;flex-wrap:wrap;gap:.3rem 1rem;font-size:.8rem;color:var(--ink-2)}
+.barkey i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:.4rem;vertical-align:-2px}
+.formula{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem .9rem;margin-top:14px;padding:.8rem 1rem;border-radius:10px;background:var(--bg-subtle);border:1px solid var(--border);font-family:var(--mono);font-size:.9rem}
+.frac{display:inline-grid;text-align:center;vertical-align:middle;line-height:1.25}
+.frac>span:first-child{border-bottom:1px solid var(--ink-3);padding:0 .3rem}
+.formula .eq{font-size:1.15rem;color:var(--ink)}
+.formula .big{font-size:1.4rem;font-weight:500;color:var(--depth)}
+.statsline{display:flex;flex-wrap:wrap;gap:.4rem;margin-top:10px}
+.strip{margin-top:10px}
+.strip svg{cursor:pointer;touch-action:pan-y}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chips button{min-height:36px;padding:.3rem .7rem;border-radius:999px;border:1px solid var(--border);background:var(--bg-subtle);color:var(--ink-2);font:500 .8rem var(--sans);cursor:pointer}
+.chips button:hover{color:var(--ink);border-color:var(--border-ui)}
+.stepper{display:inline-flex;gap:4px}
+.stepper button{width:40px;height:40px;border-radius:10px;border:1px solid var(--border);background:var(--bg-subtle);color:var(--ink);cursor:pointer;font-size:1rem}
+.thr{display:grid;grid-template-columns:auto 1fr auto;gap:.8rem;align-items:center;margin-top:12px}
+.thr output{font-family:var(--mono);font-size:.86rem;min-width:13ch;text-align:right}
+
+/* defs */
+.defs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:1.6rem 0 0}
+@media (max-width:900px){.defs{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:440px){.defs{grid-template-columns:1fr}}
+.def{border:1px solid var(--border);border-radius:12px;padding:.9rem 1rem;background:var(--bg-elev)}
+.def b{display:block;font-family:var(--mono);font-weight:500;font-size:.9rem;margin-bottom:.3rem}
+.def span{font-size:.88rem;color:var(--ink-2);line-height:1.5;display:block}
+
+/* tabs */
+[role=tabpanel][hidden]{display:none}
+.tabpanel{margin-top:14px}
+
+/* checklist & limits */
+.steps{counter-reset:s;list-style:none;padding:0;margin:1rem 0 0;display:grid;gap:10px}
+.steps li{counter-increment:s;display:grid;grid-template-columns:36px 1fr;gap:12px;align-items:start;background:var(--bg-elev);border:1px solid var(--border);border-radius:12px;padding:.8rem 1rem}
+.steps li::before{content:counter(s);display:grid;place-items:center;width:32px;height:32px;border-radius:50%;background:var(--depth-soft);color:var(--depth);font:600 .9rem var(--mono)}
+.limits{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:1rem}
+@media (max-width:760px){.limits{grid-template-columns:1fr}}
+.limit{border:1px solid var(--border);border-radius:12px;padding:.85rem 1rem;background:var(--bg-elev);font-size:.92rem;color:var(--ink-2);line-height:1.55}
+.limit b{color:var(--ink);display:block;margin-bottom:.2rem;font-weight:600}
+.cards3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:1.2rem}
+@media (max-width:900px){.cards3{grid-template-columns:1fr}}
+.vcard{border:1px solid var(--border);border-radius:12px;padding:1rem;background:var(--bg-elev)}
+.vcard .v{font:500 1.3rem var(--mono);display:block;margin-bottom:.2rem}
+.vcard span{font-size:.9rem;color:var(--ink-2);line-height:1.5;display:block}
+details.more{margin-top:1rem;border:1px solid var(--border);border-radius:12px;background:var(--bg-elev)}
+details.more>summary{cursor:pointer;padding:.85rem 1rem;font-weight:500;list-style:none;display:flex;justify-content:space-between;align-items:center;min-height:44px}
+details.more>summary::-webkit-details-marker{display:none}
+details.more>summary::after{content:"+";font-family:var(--mono);color:var(--ink-3);font-size:1.1rem}
+details.more[open]>summary::after{content:"\2212"}
+details.more .in{padding:0 1rem 1rem;font-size:.94rem;color:var(--ink-2)}
+table.t{border-collapse:collapse;width:100%;font-size:.86rem}
+table.t th,table.t td{padding:.45rem .6rem;border-bottom:1px solid var(--border);text-align:right;font-family:var(--mono);white-space:nowrap}
+table.t th:first-child,table.t td:first-child{text-align:left;font-family:var(--sans)}
+table.t th{color:var(--ink-3);font-weight:500;font-family:var(--sans)}
+.tscroll{overflow-x:auto}
+
+/* 2D map */
+.map2d{aspect-ratio:1/1;max-width:640px;width:100%;margin:0 auto;touch-action:pan-y;cursor:ew-resize;user-select:none;-webkit-user-select:none}
+.map2d img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;-webkit-user-drag:none}
+.map2d .top{clip-path:inset(0 0 0 50%)}
+footer{margin-top:clamp(64px,9vw,120px);border-top:1px solid var(--border);padding:2rem 0 3rem;color:var(--ink-3);font-size:.88rem}
+footer .row{display:flex;flex-wrap:wrap;gap:.6rem 1.4rem;align-items:center;justify-content:space-between}
+footer a{color:var(--ink-2)}
+.fade-in{opacity:0;transform:translateY(14px);transition:opacity .7s var(--ease),transform .7s var(--ease)}
+.fade-in.in{opacity:1;transform:none}
+@media (prefers-reduced-motion: reduce){.fade-in{opacity:1;transform:none}}
+.err{color:var(--counter);font-size:.9rem}
+
+/* concept viewers (js/concepts3d.js) */
+.sky-view canvas:focus-visible{outline:2px solid var(--depth);outline-offset:-3px}
+.pick{width:100%;min-height:44px;padding:.45rem .7rem;border-radius:10px;border:1px solid var(--border-ui);background:var(--bg-elev);color:var(--ink);font:500 .86rem var(--sans);text-overflow:ellipsis}
+.side3{display:flex;flex-direction:column;gap:14px;min-width:0}
+.side3 .seg{width:100%}
+.side3 .seg button{flex:1}
+.keyline i{box-shadow:0 0 0 1px var(--border-ui)}
+.keyline i.ringsw{background:transparent;border:2px solid #4FD1B8;box-sizing:border-box}
+.keyline i.ringp{background:transparent;border:2px solid #FF5D8F;box-sizing:border-box}
+.keyline i.ringg{background:transparent;border:2px solid var(--ink-3);box-sizing:border-box;opacity:.6}
+.keyline i.sph{background:transparent;border:1.5px dashed var(--ink-2);box-sizing:border-box}
+.btn[aria-pressed="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.sw{display:inline-block;background:#05070C;color:var(--c);padding:0 .4em;border-radius:5px;font-weight:600;line-height:1.45}
+.hbar{display:grid;grid-template-columns:2.6rem minmax(0,1fr) 4.2rem;align-items:center;gap:.5rem;font:500 .8rem var(--mono);color:var(--ink-2);margin:.25rem 0}
+.hbar .ht{position:relative;height:12px;background:var(--bg-subtle);border:1px solid var(--border-ui);border-radius:6px;display:flex}
+.hbar .ht i{display:block;height:100%}
+.hbar .ht i:first-child{border-radius:5px 0 0 5px}
+.hbar .ht i.cut{background:#FF5D8F}
+.hbar .ht i.unb,.keyline i.unbsw{background:repeating-linear-gradient(45deg,var(--ink-3) 0 2px,transparent 2px 5px)}
+.hbar .ht b.ref{position:absolute;top:-4px;bottom:-4px;width:3px;margin-left:-1px;background:var(--ink);border-radius:1px}
+.hbar .hv{text-align:right;color:var(--ink)}
+.cmp p{margin:.6rem 0 .1rem;font-size:.84rem;color:var(--ink-2);line-height:1.4}
+ul.mini{margin:.5rem 0 0;padding-left:1.1rem;font-size:.84rem;color:var(--ink-2);line-height:1.5}
+.depth-row{display:flex;flex-wrap:wrap;align-items:center;gap:.4rem .8rem;width:100%}
+.depth-row label{font:500 .78rem var(--mono);color:var(--ink-3);letter-spacing:.04em}
+.depth-row output{font:500 .84rem var(--mono);color:var(--ink);min-width:12ch}
+#convChart .pt{cursor:pointer;outline:none}
+#convChart .pt:focus-visible circle,#convChart .pt:focus-visible path{stroke:var(--depth);stroke-width:3}
+/* big run (js/bigrun.js) */
+.br-meter-top{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
+@media (max-width:860px){.br-meter-top{grid-template-columns:1fr 1fr}}
+.br-kpi{display:flex;flex-direction:column;gap:.15rem;min-width:0}
+.br-big{font:500 clamp(1.6rem,3.4vw,2.4rem) var(--mono);line-height:1.1;color:var(--ink)}
+.br-ci{font:500 .8rem var(--mono);color:var(--ink-3)}
+.br-bar{display:block;height:6px;border-radius:3px;background:var(--bg-subtle);overflow:hidden;margin-top:.35rem;max-width:220px}
+.br-bar i{display:block;height:100%;width:var(--p,0%);background:linear-gradient(90deg,#6EB2FF,#4FD1B8,#FF9E44);transition:width 1.2s var(--ease)}
+.br-pips{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.br-pip{display:flex;align-items:center;gap:.45rem;padding:.35rem .7rem;border-radius:999px;border:1px solid var(--border);background:var(--bg-subtle);font:500 .78rem var(--mono);color:var(--ink-3)}
+.br-pip-s{color:var(--ink-2)}
+.br-pip-dot{width:10px;height:10px;border-radius:50%;border:2px solid var(--c);box-sizing:border-box}
+.br-pip.done .br-pip-dot{background:var(--c);box-shadow:0 0 10px var(--c)}
+.br-pip.done .br-pip-st{color:var(--ink)}
+.br-pip.running .br-pip-dot{animation:brPulse 1.6s ease-in-out infinite}
+.br-pip.running .br-pip-st{color:var(--depth)}
+.br-pip.not-run{opacity:.6}
+@keyframes brPulse{0%,100%{box-shadow:0 0 0 0 transparent;opacity:.55}50%{box-shadow:0 0 0 5px rgba(79,209,184,.18);opacity:1}}
+@keyframes brGrow{from{transform:scaleX(0);opacity:0}to{transform:none;opacity:1}}
+@keyframes brFade{from{opacity:0}to{opacity:1}}
+@media (prefers-reduced-motion:reduce){.br-pip.running .br-pip-dot{animation:none;opacity:1}}
+.br-live{font-weight:600;color:var(--ink-2)}
+.br-seeds button i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:.4rem;vertical-align:1px}
+.br-seeds button:disabled{opacity:.6;cursor:default}
+.br-scale{position:absolute;right:12px;top:12px;display:flex;align-items:center;gap:.45rem;font:500 .7rem var(--mono);color:#C8D2E6;background:rgba(5,7,12,.7);padding:.3rem .55rem;border-radius:6px;pointer-events:none}
+.br-scale i{display:block;width:90px;height:8px;border-radius:4px;background:linear-gradient(90deg,#6E9DFF,#F2F2E6 40%,#FFB36E 70%,#FF7FB0)}
+@media (max-width:640px){.br-scale span{display:none}.br-scale i{width:70px}}
+.br-card{background:var(--plate);color:#F1F4FA;border-radius:12px;padding:.9rem 1rem;min-height:220px;border:1px solid rgba(255,255,255,.06)}
+@media (max-width:980px){.br-card{min-height:auto}}
+.br-card .ctl-label{color:#8391AC}
+.brc-empty{font-size:.86rem;color:#B4BFD4;margin:0}
+.brc-empty b{color:#F1F4FA}
+.brc-empty kbd{font:500 .78rem var(--mono);border:1px solid #47587A;border-radius:4px;padding:0 .3rem}
+.brc-chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:.6rem}
+.brc-chip,.brc-clear{font:500 .74rem var(--mono);color:#DDE4F2;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.16);border-radius:999px;padding:.3rem .65rem;cursor:pointer;min-height:32px}
+.brc-chip:hover,.brc-clear:hover{background:rgba(255,255,255,.12)}
+.brc-chip:focus-visible,.brc-clear:focus-visible{outline:2px solid #FFD36E;outline-offset:2px}
+.brc-clear{margin-left:auto;min-height:28px;padding:.15rem .55rem}
+.brc-head{display:flex;justify-content:space-between;align-items:baseline;gap:.5rem;margin-bottom:.5rem}
+.brc-seed{font:600 .8rem var(--mono);color:var(--c);letter-spacing:.06em;text-transform:uppercase}
+.brc-id{font:500 .76rem var(--mono);color:#8391AC}
+.brc-dl{display:grid;grid-template-columns:auto 1fr;gap:.25rem .7rem;margin:0;font-size:.82rem}
+.brc-dl dt{color:#8391AC}
+.brc-dl dd{margin:0;font-family:var(--mono);color:#F1F4FA;text-align:right}
+.brc-dl .cdm{color:#6EB2FF}.brc-dl .wdm{color:#FF9E44}
+.brc-na{color:#8391AC;font-family:var(--sans)}
+.brc-m{display:block;color:#8391AC;font-size:.76rem}
+.brc-d{color:#8391AC}
+#brSpark svg{display:block;width:100%}
+.br-two{align-items:start}
+.br-plate{background:var(--plate);border-color:rgba(255,255,255,.06);position:relative}
+.br-full{min-height:36px;padding:.35rem .8rem;font-size:.84rem}
+.br-lad-ctl{display:flex;flex-wrap:wrap;align-items:center;gap:.6rem 1rem}
+.br-lad-ctl input[type=range]{flex:1 1 220px;min-width:160px;--fill:#FF9E44}
+.br-depth-out{font:500 .84rem var(--mono);color:var(--ink);min-width:16ch}
+#brLadder .lp{cursor:pointer;outline:none}
+#brLadder .lp:focus-visible circle{stroke:#FFD36E;stroke-width:3}
+#brLadder .lpath{transition:stroke-dashoffset 1.6s cubic-bezier(.22,1,.36,1)}
+@media (prefers-reduced-motion:reduce){#brLadder .lpath{transition:none}}
+.br-384-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:.8rem}
+.br-384-card{border:1px solid rgba(185,156,255,.35);border-radius:10px;padding:.8rem .9rem;background:rgba(185,156,255,.05)}
+.br-384-card h4{margin:0 0 .35rem;font-size:1rem;color:#B99CFF}
+.br-384-card .br-big{display:block;font-size:1.9rem;line-height:1.1}
+.br-384-card dl{display:grid;grid-template-columns:auto 1fr;gap:.15rem .7rem;margin:.5rem 0 0;font-size:.86rem}
+.br-384-card dt{color:var(--ink3,#8a94a8)}
+.br-384-card dd{margin:0;text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.br-384-card dd .br-ci{font-size:.78em}
+
+/* hero render banner (js/bigbox.js) */
+.hb{margin:2.2rem 0 0}
+.hb-view{aspect-ratio:21/9;width:100%;box-shadow:0 30px 80px -40px rgba(120,40,160,.55),0 0 0 1px rgba(185,156,255,.18);cursor:ew-resize;touch-action:pan-y;user-select:none}
+@media (max-width:640px){.hb-view{aspect-ratio:4/3}}
+.hb-layer{position:absolute;inset:0;overflow:hidden}
+.hb-layer img{position:absolute;left:-8%;top:-150%;width:116%;height:auto;max-width:none;animation:hbDrift 60s ease-in-out infinite alternate;will-change:transform}
+@media (max-width:640px){.hb-layer img{top:-40%}}
+@keyframes hbDrift{from{transform:translate3d(0,0,0) scale(1)}to{transform:translate3d(-5%,6%,0) scale(1.08)}}
+.hb-top{clip-path:inset(0 0 0 50%)}
+.hb-div{position:absolute;top:0;bottom:0;left:50%;width:0;pointer-events:none}
+.hb-div::before{content:"";position:absolute;top:0;bottom:0;left:-1px;width:2px;background:linear-gradient(#fff0,#fff 18%,#fff 82%,#fff0);box-shadow:0 0 18px 3px rgba(255,190,120,.55)}
+.hb-div i{position:absolute;top:50%;left:-15px;width:30px;height:30px;margin-top:-15px;border-radius:50%;background:rgba(5,7,12,.75);border:1.5px solid #fff;box-shadow:0 0 16px rgba(255,170,90,.6)}
+.hb-div i::before,.hb-div i::after{content:"";position:absolute;top:10px;border:5px solid transparent}
+.hb-div i::before{left:3px;border-right-color:#fff}.hb-div i::after{right:3px;border-left-color:#fff}
+.hb-tag,.bb-tag{position:absolute;top:12px;font:600 .74rem var(--mono);letter-spacing:.06em;padding:.3rem .55rem;border-radius:6px;background:rgba(5,7,12,.72);pointer-events:none;z-index:3}
+.hb-tag.l,.bb-tag.l{left:12px;color:#9CCBFF}.hb-tag.r,.bb-tag.r{right:12px;color:#FFB877}
+.hb-stamp{position:absolute;left:14px;bottom:12px;font:500 .74rem var(--mono);color:#C8D2E6;background:rgba(5,7,12,.6);padding:.3rem .6rem;border-radius:6px;pointer-events:none;backdrop-filter:blur(4px)}
+.hb-stamp b{color:#fff;font-weight:500}.hb-stamp span{margin:0 .45rem;opacity:.5}
+@media (prefers-reduced-motion: reduce){.hb-layer img{animation:none}}
+
+/* big-box explorer (js/bigbox.js) */
+.bb-lede{max-width:68ch;color:var(--ink-2)}
+.bb-grid{display:grid;grid-template-columns:minmax(0,1fr) 270px;gap:clamp(14px,2vw,24px);align-items:start}
+@media (max-width:980px){.bb-grid{grid-template-columns:1fr}}
+.bb-view{aspect-ratio:1/1;width:100%;touch-action:pan-y;cursor:ew-resize;user-select:none;outline:none}
+.bb-view.zoomed{touch-action:none;cursor:grab}.bb-view.dragging{cursor:grabbing}
+.bb-view:focus-visible{box-shadow:0 0 0 2px var(--wdm)}
+.bb-layer{position:absolute;inset:0;overflow:hidden}
+.bb-world{position:absolute;inset:0;transform-origin:0 0;will-change:transform}
+.bb-world img,.bb-world svg{position:absolute;inset:0;width:100%;height:100%;display:block}
+.bb-clip{clip-path:inset(0 0 0 50%);transition:opacity .5s var(--ease)}
+.bb-marks{pointer-events:none}.bb-marks svg{pointer-events:none}
+.bb-marks circle{pointer-events:auto;cursor:pointer}
+.bb-marks .hit{fill:transparent;stroke:none}
+.bb-div{position:absolute;top:0;bottom:0;left:50%;width:0;z-index:2;pointer-events:none}
+.bb-div::before{content:"";position:absolute;top:0;bottom:0;left:-1px;width:2px;background:#fff;box-shadow:0 0 14px 2px rgba(255,190,120,.5)}
+.bb-div i{position:absolute;top:50%;left:-16px;width:32px;height:32px;margin-top:-16px;border-radius:50%;background:rgba(5,7,12,.8);border:1.5px solid #fff}
+.bb-div i::before,.bb-div i::after{content:"";position:absolute;top:11px;border:5px solid transparent}
+.bb-div i::before{left:3px;border-right-color:#fff}.bb-div i::after{right:3px;border-left-color:#fff}
+.bb-view.blink .bb-div{opacity:0}
+.bb-tip{position:absolute;z-index:4;min-width:190px;max-width:240px;font:500 .78rem/1.45 var(--mono);color:#E8EDF7;background:rgba(7,9,15,.92);border:1px solid rgba(255,255,255,.16);border-radius:9px;padding:.55rem .7rem;pointer-events:none;box-shadow:0 10px 30px -10px #000}
+.bb-tip b{font-size:1.15em;color:#fff}.bb-tip .k{color:#8FA0BF}
+.bb-scalebar{position:absolute;left:14px;bottom:14px;z-index:3;font:500 .72rem var(--mono);color:#E8EDF7;pointer-events:none;text-shadow:0 1px 3px #000}
+.bb-scalebar i{display:block;height:3px;background:#fff;border-radius:2px;margin-bottom:4px;box-shadow:0 1px 3px #000}
+.bb-view .zoomb{position:absolute;right:12px;bottom:12px;z-index:3;display:flex;flex-direction:column;gap:6px}
+.bb-view .zoomb button{width:40px;height:40px;border-radius:10px;border:1px solid rgba(255,255,255,.2);background:rgba(5,7,12,.72);color:#fff;font:500 1.1rem var(--mono);cursor:pointer}
+.bb-side{display:flex;flex-direction:column;gap:1rem}
+.bb-kpis{display:grid;gap:.8rem}
+@media (max-width:980px) and (min-width:560px){.bb-kpis{grid-template-columns:repeat(3,1fr)}}
+.bb-kpis>div{border:1px solid var(--border);border-radius:10px;padding:.65rem .8rem;background:var(--bg-subtle)}
+.bb-kpis b{display:block;font-size:1.7rem;font-weight:500;line-height:1.2;letter-spacing:-.02em}
+.bb-kpis small{display:block;font-size:.78rem;color:var(--ink-3)}
+.bb-ramp{display:block;height:10px;border-radius:5px;margin:.45rem 0 .3rem;background:linear-gradient(90deg,#3E8BFF,#9CCBFF 30%,#fff 40%,#FFC27A 60%,#FF9E44 75%,#FF4FA0)}
+.bb-ramp-l{display:flex;justify-content:space-between;font:500 .7rem var(--mono);color:var(--ink-3)}
+.bb-ramp-l span:nth-child(2){margin-left:-28%}
+.bb-cuts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(10px,1.6vw,18px);margin-top:1.2rem}
+@media (max-width:980px){.bb-cuts{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:560px){.bb-cuts{grid-template-columns:1fr}}
+.bb-cut{background:var(--bg-elev);border:1px solid var(--border);border-radius:14px;overflow:hidden;box-shadow:var(--shadow);scroll-margin-top:90px;transition:box-shadow .4s var(--ease),border-color .4s}
+.bb-cut.flash{border-color:var(--wdm);box-shadow:0 0 0 3px var(--wdm-soft),var(--shadow)}
+.bb-cut .plate{aspect-ratio:1/1;border-radius:0;cursor:ew-resize;touch-action:pan-y;user-select:none}
+.bb-cut .plate img{position:absolute;inset:0;width:100%;height:100%;display:block}
+.bb-cut .plate .w{clip-path:inset(0 0 0 50%)}
+.bb-cut .plate .bb-div i{width:24px;height:24px;left:-12px;margin-top:0;top:auto;bottom:12px}
+.bb-cut .plate .bb-div i::before,.bb-cut .plate .bb-div i::after{top:7px;border-width:4px}
+.bb-cut .plate .bb-div i::before{left:1px}.bb-cut .plate .bb-div i::after{right:1px}
+.bb-cut .r200{position:absolute;border:1px dashed rgba(255,255,255,.45);border-radius:50%;pointer-events:none}
+.bb-cut .body{padding:.75rem .9rem .9rem}
+.bb-cut h4{margin:0;font:600 .95rem var(--sans);display:flex;justify-content:space-between;gap:.5rem;align-items:baseline}
+.bb-cut h4 b{font:500 1.25rem var(--mono);color:var(--wdm)}
+.bb-cut .bars{display:grid;grid-template-columns:auto 1fr auto;gap:.3rem .5rem;align-items:center;margin:.6rem 0 .2rem;font:500 .76rem var(--mono);color:var(--ink-2)}
+.bb-cut .bars i{display:block;height:8px;border-radius:4px;background:var(--bg-subtle);position:relative;overflow:hidden}
+.bb-cut .bars i em{position:absolute;inset:0 auto 0 0;border-radius:4px}
+.bb-cut .bars .c em{background:var(--cdm)}.bb-cut .bars .w em{background:var(--wdm-fill)}
+.bb-cut .meta{font-size:.78rem;color:var(--ink-3);margin:.35rem 0 0;line-height:1.45}
+
+/* big-box 3D fly-through (js/bigbox3d.js) */
+.b3-view{aspect-ratio:16/9;width:100%;touch-action:pan-y;cursor:grab;background:#03040A;box-shadow:inset 0 0 120px rgba(90,40,140,.25)}
+@media (max-width:700px){.b3-view{aspect-ratio:4/5}}
+.b3-view.active{touch-action:none}.b3-view.dragging{cursor:grabbing}
+.b3-view canvas{width:100%;height:100%;display:block;outline:none}
+.b3-view canvas:focus-visible{box-shadow:inset 0 0 0 2px var(--wdm)}
+.b3-view .hint{position:absolute;left:12px;top:12px;font:500 .74rem var(--mono);color:#C8D2E6;background:rgba(5,7,12,.7);padding:.3rem .55rem;border-radius:6px;pointer-events:none}
+.b3-tag{position:absolute;right:12px;top:12px;font:600 .74rem var(--mono);letter-spacing:.06em;padding:.3rem .55rem;border-radius:6px;background:rgba(5,7,12,.72);color:#9CCBFF;pointer-events:none}
+.b3-view .zoomb{position:absolute;right:12px;bottom:12px;display:flex;flex-direction:column;gap:6px}
+.b3-view .zoomb button{width:40px;height:40px;border-radius:10px;border:1px solid rgba(255,255,255,.2);background:rgba(5,7,12,.72);color:#fff;font:500 1.1rem var(--mono);cursor:pointer}
+.b3-view .gate{position:absolute;inset:auto 0 16px 0;display:flex;justify-content:center;pointer-events:none}
+.b3-view .gate button{pointer-events:auto}.b3-view .gate[hidden]{display:none}
+.b3-play{position:absolute;left:12px;bottom:12px;display:inline-flex;align-items:center;gap:.45rem;min-height:42px;padding:.5rem .95rem .5rem .75rem;border-radius:999px;border:1px solid rgba(255,190,120,.55);background:linear-gradient(135deg,rgba(255,158,68,.28),rgba(185,156,255,.22));color:#fff;font:600 .88rem var(--sans);cursor:pointer;backdrop-filter:blur(6px);box-shadow:0 0 24px rgba(255,150,80,.25)}
+.b3-play svg{width:16px;height:16px}
+.b3-play[aria-pressed="true"] svg{display:none}
+.b3-play:hover{border-color:#FFC27A}
+@media (max-width:700px){.b3-view .gate{inset:auto 0 64px 0}}
+.b3-cap{position:absolute;left:50%;bottom:66px;transform:translateX(-50%);width:min(640px,calc(100% - 32px));margin:0;padding:.7rem .95rem;border-radius:12px;background:rgba(5,7,12,.74);border:1px solid rgba(255,255,255,.12);color:#EEF2FA;font:400 .95rem/1.5 var(--sans);backdrop-filter:blur(6px);pointer-events:none;opacity:0;transition:opacity .7s var(--ease)}
+.b3-cap.in{opacity:1}
+.b3-cap .b3-step{display:block;font:500 .7rem var(--mono);letter-spacing:.08em;color:#FFB877;margin-bottom:.2rem}
+@media (max-width:700px){.b3-cap{bottom:auto;top:46px;font-size:.86rem}}
+.b3-controls .btn{min-width:92px;justify-content:center}
+.b3-controls{flex-wrap:nowrap}.b3-controls .grow{min-width:0}
+@media (max-width:700px){.b3-controls .btn{min-width:0;padding:.5rem .7rem}}
+.b3-view .hint{max-width:calc(100% - 120px);transition:opacity .4s}
+.b3-view.touring .hint{opacity:0}
+.b3-view.touring .gate{display:none}
+.b3-morph{accent-color:var(--wdm)}
+.b3-fallback{position:absolute;inset:0;display:grid;grid-template-columns:1fr 1fr;gap:2px}
+.b3-fallback img{width:100%;height:100%;object-fit:cover}
+.br-done-tag{display:inline-block;margin-left:.4rem;padding:.05rem .5rem;border-radius:999px;background:rgba(79,209,184,.16);color:#4FD1B8;font:600 .7rem var(--mono);letter-spacing:.06em;vertical-align:2px}
+.br-full[hidden]{display:none}
+.br-forest{margin-top:12px;padding:10px 12px;border:1px solid rgba(255,255,255,.06)}
+.br-sl{cursor:pointer;outline:none}
+.br-sl.is-hover .br-sl-line{stroke-opacity:1;stroke-width:2.6}
+.br-sl:focus-visible .br-sl-line{stroke:#FFD36E;stroke-opacity:1;stroke-width:3}
+.br-sl:focus-visible circle:not([fill="transparent"]){stroke:#FFD36E;stroke-width:2.5}
+.br-sl:focus-visible circle{stroke:#fff;stroke-width:2.5}
+/* b1_assembly (Neon build) */
+/* big-box halo assembly time-lapse (js/assembly384.js) */
+.as-view{aspect-ratio:16/9;width:100%;touch-action:pan-y;cursor:grab;background:#03040A;box-shadow:inset 0 0 110px rgba(90,40,140,.22);user-select:none;-webkit-user-select:none}
+.as-view.as-active{touch-action:none}
+.as-view.as-dragging{cursor:grabbing}
+.as-view canvas{width:100%;height:100%;display:block;outline:none}
+.as-view canvas:focus-visible{box-shadow:inset 0 0 0 2px var(--wdm)}
+.as-loadbar{position:absolute;left:0;right:0;top:0;height:3px;z-index:4;background:transparent;pointer-events:none}
+.as-loadbar i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--cdm),var(--wdm));transition:width .35s var(--ease),opacity .4s}
+.as-div{position:absolute;top:0;bottom:0;left:50%;width:1px;z-index:2;pointer-events:none;background:linear-gradient(rgba(255,255,255,0),rgba(255,255,255,.16) 14%,rgba(255,255,255,.16) 86%,rgba(255,255,255,0))}
+.as-view.as-single .as-div{display:none}
+.as-tag{position:absolute;top:12px;z-index:3;display:inline-flex;align-items:baseline;gap:.45rem;font:600 .74rem var(--mono);letter-spacing:.06em;padding:.3rem .58rem;border-radius:6px;background:rgba(5,7,12,.76);backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);pointer-events:none}
+.as-tag-c{left:12px;color:#9CCBFF}
+.as-tag-w{right:12px;color:#FFB877}
+.as-tag[hidden]{display:none}
+.as-view.as-single .as-tag-w{left:12px;right:auto}
+.as-vcount{font-weight:500;color:#E6ECF7;opacity:.92}
+.as-hint{position:absolute;left:12px;bottom:12px;z-index:3;max-width:calc(100% - 76px);font:500 .72rem var(--mono);color:#C8D2E6;background:rgba(5,7,12,.72);padding:.28rem .55rem;border-radius:6px;pointer-events:none}
+.as-view .zoomb{position:absolute;right:12px;bottom:12px;z-index:3;display:flex;flex-direction:column;gap:6px}
+.as-view .zoomb button{width:40px;height:40px;border-radius:10px;border:1px solid rgba(255,255,255,.2);background:rgba(5,7,12,.74);color:#fff;font:500 1.05rem var(--mono);cursor:pointer}
+.as-view .zoomb button:hover{border-color:rgba(255,255,255,.45)}
+.as-gate{position:absolute;inset:auto 0 14px 0;z-index:3;display:flex;justify-content:center;pointer-events:none}
+.as-gate button{pointer-events:auto}
+.as-gate[hidden]{display:none}
+
+.as-readouts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-top:12px}
+.as-stat{background:var(--bg-subtle);border:1px solid var(--border);border-radius:10px;padding:.65rem .85rem;min-width:0;transition:opacity .25s var(--ease)}
+.as-stat.as-stat-dim{opacity:.52}
+.as-big{display:block;font-size:clamp(1.3rem,2.4vw,1.9rem);font-weight:500;line-height:1.15;letter-spacing:-.02em;margin:.18rem 0 .12rem;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.as-big.cdm{color:var(--cdm)}
+.as-big.wdm{color:var(--wdm)}
+.as-big.dep{color:var(--depth)}
+.as-sub{display:block;font-size:.76rem;color:var(--ink-3);line-height:1.35}
+
+.as-narr{display:flex;align-items:baseline;gap:.65rem;margin-top:10px;padding:.65rem .9rem;border-radius:10px;background:var(--bg-subtle);border:1px solid var(--border);border-left:3px solid var(--depth)}
+.as-narr p{margin:0;font-size:.9rem;line-height:1.5;color:var(--ink-2)}
+.as-snap-badge{flex:none;font-size:.72rem;font-weight:500;padding:.16rem .46rem;border-radius:6px;background:var(--bg-elev);border:1px solid var(--border);color:var(--ink-3);white-space:nowrap}
+
+.as-transport{display:flex;align-items:center;gap:.7rem;margin-top:12px}
+.as-scrub{flex:1;min-width:0}
+.as-scrub input{--fill:#f6b74a}
+.as-scrub input::-webkit-slider-runnable-track{background:linear-gradient(90deg,#5b2a86 0%,#c44a3a calc(var(--p,0%) * .7),#f6b74a var(--p,0%),var(--bg-subtle) var(--p,0%))}
+.as-scrub input::-moz-range-progress{background:linear-gradient(90deg,#5b2a86,#c44a3a,#f6b74a)}
+.as-timeaxis{display:flex;justify-content:space-between;gap:.4rem;font:500 .72rem var(--mono);color:var(--ink-3);margin-top:-6px}
+.as-controls{justify-content:space-between;gap:.65rem 1rem}
+.as-ctl-group{display:inline-flex;align-items:center;gap:.45rem;flex-wrap:wrap}
+
+@media (max-width:780px){
+  .as-readouts{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .as-stat{padding:.55rem .7rem}
+  .as-big{font-size:clamp(1.2rem,5vw,1.65rem)}
+}
+@media (max-width:640px){
+  .as-view.as-stacked{aspect-ratio:3/4}
+  .as-view.as-single{aspect-ratio:1/1}
+  .as-view.as-stacked .as-div{top:50%;bottom:auto;left:0;right:0;width:auto;height:1px;background:linear-gradient(90deg,rgba(255,255,255,0),rgba(255,255,255,.18) 12%,rgba(255,255,255,.18) 88%,rgba(255,255,255,0))}
+  .as-tag{font-size:.68rem;padding:.24rem .48rem}
+  .as-tag-c{top:10px;left:10px}
+  .as-view.as-stacked .as-tag-w{top:calc(50% + 10px);left:10px;right:auto}
+  .as-view.as-single .as-tag-w{top:10px;left:10px;right:auto}
+  .as-hint{bottom:62px;left:10px;font-size:.66rem;max-width:calc(100% - 70px)}
+  .as-view .zoomb{right:10px;bottom:10px}
+  .as-view .zoomb button{width:36px;height:36px;font-size:.98rem}
+  .as-gate{inset:auto 56px 10px 10px;justify-content:flex-start}
+  .as-narr{flex-direction:column;gap:.35rem;padding:.6rem .75rem}
+  .as-narr p{font-size:.86rem}
+  .as-timeaxis span:nth-child(2){display:none}
+  .as-controls{justify-content:flex-start}
+}
+@media (prefers-reduced-motion:reduce){
+  .as-loadbar i,.as-stat{transition:none}
+}
+/* b3_tree (Neon build) */
+/* merger tree (js/mergertree.js) */
+.mt-bar{display:flex;flex-wrap:wrap;align-items:center;gap:.65rem 1rem;margin:0 0 1rem}
+.mt-transport{display:flex;align-items:center;gap:.55rem;flex:1 1 320px;min-width:0}
+.mt-play{width:46px;height:46px;border-radius:50%;border:0;background:var(--ink);color:var(--bg);display:grid;place-items:center;cursor:pointer;flex:none;transition:transform .15s var(--ease)}
+.mt-play:hover{transform:scale(1.04)}
+.mt-play:active{transform:scale(.97)}
+.mt-play svg{width:19px;height:19px}
+.mt-step{display:inline-flex;gap:4px;flex:none}
+.mt-step button{width:38px;height:38px;border-radius:10px;border:1px solid var(--border);background:var(--bg-subtle);color:var(--ink);font:500 .95rem var(--mono);cursor:pointer;display:grid;place-items:center}
+.mt-step button:hover{border-color:var(--border-ui)}
+.mt-scrub{flex:1;min-width:0}
+.mt-scrub input{--fill:var(--depth)}
+.mt-scrub input::-webkit-slider-runnable-track{background:linear-gradient(90deg,var(--cdm) 0%,var(--depth) calc(var(--p,100%) * .65),var(--wdm-fill) var(--p,100%),var(--bg-subtle) var(--p,100%))}
+.mt-timeaxis{display:flex;justify-content:space-between;gap:.5rem;font:500 .72rem var(--mono);color:var(--ink-3);margin-top:-7px}
+.mt-meta{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:.5rem .75rem;flex:0 1 auto}
+.mt-clock{font-size:.82rem;color:var(--ink-2);background:var(--bg-subtle);border:1px solid var(--border);border-radius:9px;padding:.4rem .65rem;white-space:nowrap}
+.mt-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(12px,1.8vw,18px);align-items:start}
+.mt-col{display:flex;flex-direction:column;gap:8px;min-width:0}
+.mt-kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.mt-kpi{background:var(--bg-subtle);border:1px solid var(--border);border-radius:10px;padding:.5rem .65rem;min-width:0;display:flex;flex-direction:column;gap:1px}
+.mt-kpi .mt-k{font:500 .68rem var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--ink-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mt-kpi b{font-size:clamp(.92rem,1.45vw,1.16rem);font-weight:500;line-height:1.25;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mt-kpi b.cdm{color:var(--cdm)}
+.mt-kpi b.wdm{color:var(--wdm)}
+.mt-kpi .mt-u{font:400 .68rem var(--mono);color:var(--ink-3);white-space:normal;line-height:1.3}
+.mt-plate{height:580px;width:100%;touch-action:pan-y;user-select:none;-webkit-user-select:none;border:1px solid rgba(255,255,255,.06)}
+.mt-plate canvas{width:100%;height:100%;display:block;outline:none;cursor:crosshair}
+.mt-plate canvas:focus-visible{box-shadow:inset 0 0 0 2px var(--depth)}
+.mt-tag{position:absolute;top:10px;right:12px;font:600 .72rem var(--mono);letter-spacing:.06em;padding:.26rem .52rem;border-radius:6px;background:rgba(5,7,12,.78);border:1px solid rgba(255,255,255,.09);pointer-events:none;z-index:2}
+.mt-tag-c{color:#9CCBFF}
+.mt-tag-w{color:#FFB877}
+.mt-tip{position:absolute;z-index:4;min-width:176px;max-width:min(240px,calc(100% - 16px));font:500 .76rem/1.45 var(--mono);color:#E8EDF7;background:rgba(7,9,15,.94);border:1px solid rgba(255,255,255,.18);border-radius:9px;padding:.5rem .65rem;pointer-events:none;box-shadow:0 12px 28px -10px rgba(0,0,0,.9)}
+.mt-tip-h{display:flex;justify-content:space-between;align-items:baseline;gap:.5rem;margin-bottom:.25rem;font-weight:600;letter-spacing:.04em}
+.mt-tip-k{color:#8FA0BF}
+.mt-tip-m{color:#B4BFD4;font-size:.71rem;margin-top:.2rem;border-top:1px solid rgba(255,255,255,.08);padding-top:.2rem}
+.mt-legend{display:flex;flex-wrap:wrap;gap:.35rem 1rem;font-size:.8rem;color:var(--ink-2);margin:.8rem 0 0;align-items:center}
+.mt-legend span{display:inline-flex;align-items:center;gap:.4rem}
+.mt-sw-line{display:inline-block;width:16px;height:3px;border-radius:2px}
+.mt-sw-c{background:var(--cdm)}
+.mt-sw-w{background:var(--wdm-fill)}
+.mt-sw-f{background:var(--ink-3);height:2px;opacity:.55}
+.mt-sw-dot{display:inline-block;width:9px;height:9px;border-radius:50%;border:1.5px solid var(--ink-2)}
+.mt-readout{margin-top:.65rem}
+@media (max-width:780px){
+  .mt-grid{grid-template-columns:1fr;gap:18px}
+  .mt-plate{height:440px}
+  .mt-meta{width:100%}
+  .mt-clock{flex:1 1 auto;text-align:center}
+}
+@media (max-width:480px){
+  .mt-plate{height:410px}
+  .mt-kpis{gap:6px}
+  .mt-kpi{padding:.42rem .5rem}
+  .mt-kpi .mt-k{font-size:.62rem}
+  .mt-kpi b{font-size:.86rem}
+  .mt-kpi .mt-u{font-size:.62rem}
+  .mt-step button{width:34px;height:36px}
+  .mt-play{width:44px;height:44px}
+}
+@media (prefers-reduced-motion: reduce){
+  .mt-play{transition:none}
+}
+/* b2_finder (Neon build) */
+.fd-sub-lbl{display:none}
+/* Be the halo finder (js/finderdepth.js) */
+.fd-top{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:.6rem 1rem;margin-bottom:12px}
+.fd-pairs{max-width:100%}
+.fd-pairs button{text-align:left}
+.fd-plates{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(10px,1.6vw,18px)}
+@media (max-width:680px){.fd-plates{grid-template-columns:1fr}}
+.fd-plate{aspect-ratio:1/1;width:100%;touch-action:pan-y;user-select:none;-webkit-user-select:none}
+.fd-plate img,.fd-svg{position:absolute;inset:0;width:100%;height:100%;display:block}
+.fd-plate img{object-fit:cover;-webkit-user-drag:none}
+.fd-svg{pointer-events:none;z-index:1}
+.fd-svg .fd-hit{pointer-events:auto;cursor:pointer;fill:transparent;stroke:none}
+.fd-svg .fd-sub-lbl{font-family:var(--mono);font-size:17px;font-weight:500;fill:#5DF2D6;paint-order:stroke fill;stroke:rgba(5,7,12,.92);stroke-width:4.5px;stroke-linejoin:round;pointer-events:none}
+.fd-svg .fd-cen-lbl{font-family:var(--mono);font-size:15px;font-weight:500;fill:#E8EDF7;paint-order:stroke fill;stroke:rgba(5,7,12,.9);stroke-width:4px;stroke-linejoin:round;pointer-events:none}
+.fd-tag{position:absolute;top:10px;left:10px;z-index:2;font:600 .74rem var(--mono);letter-spacing:.06em;padding:.28rem .55rem;border-radius:6px;background:rgba(5,7,12,.76);backdrop-filter:blur(4px);pointer-events:none}
+.fd-tag-c{color:#9CCBFF}
+.fd-tag-w{color:#FFB877}
+.fd-badge{position:absolute;top:10px;right:10px;z-index:2;font:500 .72rem var(--mono);color:#E8EDF7;background:rgba(5,7,12,.76);border:1px solid rgba(255,255,255,.12);padding:.26rem .52rem;border-radius:6px;backdrop-filter:blur(4px);pointer-events:none}
+.fd-scale{position:absolute;left:10px;bottom:10px;z-index:2;font:500 .7rem var(--mono);color:#E8EDF7;pointer-events:none;text-shadow:0 1px 3px #000}
+.fd-scale i{display:block;height:3px;background:#E8EDF7;border-radius:2px;margin-bottom:3px;box-shadow:0 1px 3px #000}
+.fd-tip{position:absolute;z-index:4;min-width:175px;max-width:235px;font:500 .76rem/1.45 var(--mono);color:#E8EDF7;background:rgba(7,9,15,.94);border:1px solid rgba(255,255,255,.18);border-radius:9px;padding:.5rem .65rem;pointer-events:none;box-shadow:0 10px 28px -10px #000}
+.fd-tip b{color:#fff}
+.fd-tip .fd-tk{color:#93A4C4}
+.fd-legend{margin:.65rem 0 0;gap:.35rem 1.1rem}
+.fd-ring-key{display:inline-block;width:13px;height:13px;border-radius:50%;box-sizing:border-box;flex:none}
+.fd-ring-sub{border:2.2px solid var(--depth);box-shadow:0 0 0 1px rgba(79,209,184,.25)}
+.fd-ring-mrg{border:1.8px dashed var(--ink-3);opacity:.55}
+.fd-ring-r200{border:1.5px dashed var(--ink-2)}
+.fd-ring-cen{position:relative;border:0}
+.fd-ring-cen::before,.fd-ring-cen::after{content:"";position:absolute;background:var(--ink-2);border-radius:1px}
+.fd-ring-cen::before{left:5px;right:5px;top:0;bottom:0}
+.fd-ring-cen::after{top:5px;bottom:5px;left:0;right:0}
+
+.fd-ctl-box{margin-top:14px;padding:.85rem 1rem .65rem;border:1px solid var(--border);border-radius:var(--radius);background:var(--bg-subtle)}
+.fd-ctl-head{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:.35rem .8rem}
+.fd-ctl-sub{text-transform:none;letter-spacing:0;color:var(--ink-3);font-weight:400}
+.fd-thr-nums{display:flex;flex-wrap:wrap;align-items:baseline;gap:.45rem .8rem}
+.fd-thr-val{font-size:clamp(1.02rem,1.8vw,1.25rem);font-weight:500;color:var(--ink)}
+.fd-depth-pill{font-size:.86rem;font-weight:500;padding:.16rem .52rem;border-radius:6px;background:var(--depth-soft);color:var(--depth);border:1px solid color-mix(in srgb,var(--depth) 35%,transparent)}
+.fd-ctl-box .fd-slider{width:100%;height:46px;margin:.2rem 0 0;--fill:var(--depth)}
+.fd-ctl-box .fd-slider::-webkit-slider-runnable-track{height:10px;border-radius:999px}
+.fd-ctl-box .fd-slider::-moz-range-track{height:10px;border-radius:999px}
+.fd-ctl-box .fd-slider::-moz-range-progress{height:10px;border-radius:999px}
+.fd-ctl-box .fd-slider::-webkit-slider-thumb{width:26px;height:26px;margin-top:-9px}
+.fd-ctl-box .fd-slider::-moz-range-thumb{width:22px;height:22px}
+.fd-ticks{position:relative;height:32px;margin:2px 12px 0}
+.fd-tick{position:absolute;top:0;transform:translateX(-50%);border:0;background:transparent;padding:2px 4px;min-height:28px;color:var(--ink-3);font:500 .74rem/1.15 var(--mono);cursor:pointer;display:flex;flex-direction:column;align-items:center}
+.fd-tick:first-child{transform:none;left:0!important;align-items:flex-start}
+.fd-tick:last-child{transform:translateX(-100%);left:100%!important;align-items:flex-end}
+.fd-tick::before{content:"";width:1px;height:5px;background:var(--border-ui);margin-bottom:2px}
+.fd-tick:hover,.fd-tick[aria-pressed="true"]{color:var(--ink)}
+.fd-tick[aria-pressed="true"]::before{background:var(--depth);width:2px}
+.fd-tick-sub{font-size:.62rem;color:var(--depth);margin-top:1px}
+
+.fd-hud{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:14px;margin-top:14px;align-items:stretch}
+@media (max-width:860px){.fd-hud{grid-template-columns:1fr}}
+.fd-card,.fd-ratio-card{display:flex;flex-direction:column;justify-content:space-between;min-width:0}
+.fd-bars{display:grid;gap:12px;margin:.35rem 0 .2rem}
+.fd-barrow{display:grid;gap:5px}
+.fd-bar-meta{display:flex;flex-wrap:wrap;align-items:baseline;gap:.25rem .65rem;font-size:.82rem}
+.fd-who{font:600 .78rem var(--mono);letter-spacing:.06em;min-width:3.2ch}
+.fd-cnt{color:var(--ink-2);font-size:.78rem}
+.fd-share{margin-left:auto;color:var(--ink);font-weight:500;font-size:.82rem}
+.fd-track{position:relative;height:14px;border-radius:7px;background:var(--bg-subtle);border:1px solid var(--border);display:flex}
+.fd-track i{display:block;height:100%;flex:none}
+.fd-track i:first-child{border-radius:6px 0 0 6px}
+.fd-nat-c{background:var(--cdm)}
+.fd-nat-w{background:var(--wdm-fill)}
+.fd-add-c{background:repeating-linear-gradient(45deg,color-mix(in srgb,var(--cdm) 48%,transparent) 0 3px,color-mix(in srgb,var(--cdm) 20%,transparent) 3px 6px)}
+.fd-add-w{background:repeating-linear-gradient(45deg,color-mix(in srgb,var(--wdm-fill) 48%,transparent) 0 3px,color-mix(in srgb,var(--wdm-fill) 20%,transparent) 3px 6px)}
+.fd-seg-sub{background:var(--depth)}
+.fd-seg-mark{position:absolute;top:-3px;bottom:-3px;width:2px;margin-left:-1px;background:var(--ink);border-radius:1px;pointer-events:none}
+.fd-barkey{display:flex;flex-wrap:wrap;gap:.3rem .9rem;font-size:.76rem;color:var(--ink-2);margin-top:.7rem}
+.fd-barkey span{display:inline-flex;align-items:center;gap:.35rem}
+.fd-barkey i{display:inline-block;width:11px;height:11px;border-radius:3px;flex:none}
+.fd-sw-nat-c{background:var(--cdm)}
+.fd-sw-nat-w{background:var(--wdm-fill);margin-left:-7px;border:1px solid var(--bg-elev)}
+.fd-sw-add{background:repeating-linear-gradient(45deg,var(--ink-3) 0 2px,transparent 2px 4px);border:1px solid var(--border-ui)}
+.fd-sw-sub{background:var(--depth)}
+.fd-sw-unb{background:var(--bg-subtle);border:1px solid var(--border-ui)}
+
+.fd-ratio-head{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:.4rem .8rem}
+.fd-ratio-row{display:flex;align-items:baseline;gap:.55rem;flex-wrap:wrap}
+.fd-ratio-big{font-size:clamp(1.85rem,3.4vw,2.5rem);font-weight:500;line-height:1.08;letter-spacing:-.02em}
+.fd-ratio-sub{font-size:.78rem;color:var(--ink-3)}
+.fd-formula{font-size:.78rem;color:var(--ink-2);text-align:right;line-height:1.35}
+.fd-spark-wrap{margin-top:.75rem;padding-top:.65rem;border-top:1px solid var(--border)}
+.fd-spark-head{display:flex;justify-content:space-between;align-items:baseline;gap:.5rem;margin-bottom:.25rem}
+.fd-spark-cur{font-size:.76rem;color:var(--ink-2)}
+.fd-spark svg{width:100%;height:auto;display:block}
+.fd-spark .fd-sp-lbl{font-family:var(--mono);font-size:10px;fill:var(--ink-3)}
+.fd-spark .fd-sp-axis{font-family:var(--sans);font-size:10.5px;fill:var(--ink-3)}
+.fd-spark .fd-sp-pt{cursor:pointer}
+.fd-spark .fd-sp-pt:focus-visible circle:first-of-type{stroke:var(--wdm);stroke-width:2.5}
+.fd-live{margin-top:.75rem;font-size:.82rem}
+.fd-err{color:var(--counter);font-size:.9rem;margin:0}
+
+@media (max-width:520px){
+  .fd-pairs button{font-size:.8rem;padding:.32rem .58rem}
+  .fd-formula{text-align:left}
+}
+@media (prefers-reduced-motion:reduce){
+  .fd-plate *,.fd-spark *{transition:none!important}
+}
+/* b4_pk (Neon build) */
+/* power-spectrum growth explorer (js/pkgrowth.js) */
+.pk-stage{--pk-w3000:#FF7426;--pk-w1000:#FF9E44;--pk-w300:#FFD27D}
+:root[data-theme="light"] .pk-stage{--pk-w3000:#852E00;--pk-w1000:#B85000;--pk-w300:#D66F14}
+@media (prefers-color-scheme:light){:root:not([data-theme="dark"]) .pk-stage{--pk-w3000:#852E00;--pk-w1000:#B85000;--pk-w300:#D66F14}}
+.pk-topctl{margin-top:0;justify-content:flex-start;gap:.55rem .9rem}
+.pk-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(12px,2vw,20px);margin-top:14px}
+@media (max-width:900px){.pk-grid{grid-template-columns:1fr}}
+.pk-card{background:var(--bg);border:1px solid var(--border);border-radius:12px;padding:clamp(10px,1.5vw,16px);min-width:0}
+.pk-card-h{margin:0 0 .35rem;font:600 .9rem var(--sans);color:var(--ink);display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:.2rem .6rem}
+.pk-card-h .mono{font-weight:500;font-size:.8rem;color:var(--ink-2)}
+.pk-chart svg{touch-action:pan-y;user-select:none;-webkit-user-select:none;outline:none}
+.pk-chart svg:focus-visible{outline:2px solid var(--wdm);outline-offset:3px;border-radius:6px}
+.pk-chart .pk-sublab{font-size:10.5px;fill:var(--ink-3);font-family:var(--mono)}
+.pk-chart .pk-xhair{stroke:var(--ink-2);stroke-width:1;stroke-dasharray:3 3;pointer-events:none}
+.pk-chart .pk-hit{fill:transparent;cursor:crosshair}
+.pk-leg{margin-top:.35rem;font-size:.78rem;gap:.25rem .85rem}
+.pk-leg .pk-leg-item{display:inline-flex;align-items:center;gap:.35rem}
+.pk-leg .pk-leg-active{color:var(--ink);font-weight:500}
+.pk-leg svg{width:18px;height:12px;flex:none}
+.pk-time{margin-top:14px;padding-top:12px;border-top:1px solid var(--border)}
+.pk-clockbar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:.6rem 1rem}
+.pk-clock{display:flex;flex-wrap:wrap;gap:.3rem 1.1rem;font-family:var(--mono);font-size:.82rem;color:var(--ink-3)}
+.pk-clock b{color:var(--ink);font-weight:500;margin-left:.2rem}
+.pk-stepper button[aria-disabled="true"]{opacity:.4;cursor:default}
+.pk-transport{margin-top:.55rem}
+.pk-scrub input{--fill:var(--wdm)}
+.pk-readout{margin-top:.75rem;padding:.65rem .85rem;border-radius:10px;background:var(--bg-subtle);border:1px solid var(--border);font-size:.8rem;line-height:1.55;min-height:3.2em}
+.pk-rtop{display:flex;flex-wrap:wrap;align-items:center;gap:.3rem .85rem;margin-bottom:.25rem}
+.pk-rgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.2rem 1rem}
+.pk-rrow{display:flex;flex-wrap:wrap;gap:.2rem .75rem;align-items:baseline}
+.pk-rk{color:var(--ink-3)}
+.pk-shot-flag{display:inline-block;padding:.05rem .45rem;border-radius:5px;background:var(--wdm-soft);color:var(--wdm);font-size:.74rem}
+.pk-clear{margin-left:auto;border:1px solid var(--border-ui);background:var(--bg-elev);color:var(--ink-2);border-radius:6px;padding:.15rem .5rem;font:500 .74rem var(--mono);cursor:pointer;min-height:28px}
+.pk-clear:hover{color:var(--ink);border-color:var(--ink-3)}
+.pk-status{margin:0;padding:3rem 1rem;text-align:center;color:var(--ink-3);font-size:.88rem}
+@media (max-width:600px){
+  .pk-rgrid{grid-template-columns:1fr;gap:.3rem}
+  .pk-clock{font-size:.76rem;gap:.25rem .75rem}
+  .pk-play{width:42px;height:42px}
+  .pk-stepper button{width:36px;height:36px}
+  .pk-readout{font-size:.76rem;padding:.55rem .7rem}
+}
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="bar">
+  <a class="brand" href="#top">GPU cosmology testbed <span>v5.2</span></a>
+  <nav class="navl" aria-label="Sections">
+    <a href="#timelapse">Time-lapse</a><a href="#sky">3D</a><a href="#twin">One pair</a><a href="#depth">Depth</a><a href="#tail">Median &amp; mean</a><a href="#ahf">Second finder</a><a href="#physics">Real physics</a><a href="#suppression">Suppression</a><a href="#flat">2D</a><a href="#bigrun">Big run</a><a href="#limits">Limits</a>
+  </nav>
+  <div class="act">
+    <a class="pill-link" href="paper.html">Paper</a>
+    <button class="iconbtn" id="themeBtn" type="button" aria-label="Switch to light theme" title="Toggle light / dark theme">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M4.6 4.6l1.6 1.6M17.8 17.8l1.6 1.6M2.5 12h2.2M19.3 12h2.2M4.6 19.4l1.6-1.6M17.8 6.2l1.6-1.6"/></svg>
+    </button>
+  </div>
+</header>
+
+<main id="main">
+<!-- ============================== HERO ============================== -->
+<section class="hero" id="top">
+  <div class="wrap">
+    <p class="eyebrow">Computational cosmology · paper v5.2 · 30 November 2026</p>
+    <h1>The deeper a halo finder looks, the <em>bigger the bias</em></h1>
+    <p class="dek">We grew cold and warm dark-matter universes from the same primordial ripples, matched their haloes one by one, and asked how much of the mass difference between twins comes from the software that weighs them. In large part, it depends on how small a satellite the finder can see.</p>
+    <div class="stats" role="list">
+      <div class="stat" role="listitem"><span class="v d2">1.045 → 1.215</span><span class="k">2D median double ratio for half-mode masses of 300 → 3000 particles, at the finder's native depth.</span></div>
+      <div class="stat" role="listitem"><span class="v dep">1.045 – 1.066</span><span class="k">The same 2D medians at a fixed depth of 15: about 90% of the growth disappears.</span></div>
+      <div class="stat" role="listitem"><span class="v cdm">1.000 – 1.049</span><span class="k">3D medians. The mean shift, exp⟨ln&nbsp;r⟩, is larger: <span class="mono">1.026 – 1.080</span>.</span></div>
+      <div class="stat" role="listitem"><span class="v ctr">0.887 – 0.902</span><span class="k">3D M<sub>200c</sub>-over-FoF double ratio: a concentration effect, not a finder effect.</span></div>
+    </div>
+    <div class="hero-links">
+      <a class="btn primary" href="#timelapse">Watch the two universes grow <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M6 13l6 6 6-6"/></svg></a>
+      <a class="btn" href="paper.html">Read the paper (v5.2)</a>
+      <a class="btn" href="v4/index.html">Previous version (v4)</a>
+    </div>
+    <figure class="hb" id="heroBanner">
+      <div class="hb-view plate" id="hbView" role="img" aria-label="A 10 h^-1 Mpc thick slice through the 384 cubed big box at the present day. A slowly moving divider swaps the cold dark matter universe for its warm twin (M_hm 3000), grown from the same initial ripples: the same filaments, far fewer small clumps.">
+        <div class="hb-layer"><img src="assets/bb/slab_cdm.jpg" alt="" decoding="async" draggable="false"></div>
+        <div class="hb-layer hb-top" id="hbTop"><img src="assets/bb/slab_wdm3000.jpg" alt="" decoding="async" draggable="false"></div>
+        <div class="hb-div" id="hbDiv" aria-hidden="true"><i></i></div>
+        <span class="hb-tag l">Cold · CDM</span><span class="hb-tag r">Warm · M<sub>hm</sub> 3000</span>
+        <div class="hb-stamp" aria-hidden="true"><b>56.6 M</b> particles<span>·</span><b>40</b> h<sup>−1</sup>Mpc box<span>·</span>a = 1</div>
+      </div>
+      <figcaption class="cap">A real slice of the 384³ big box today, rendered from the simulation particles. Same seed, same ripples: the warm universe keeps the cold one's filaments but loses most of the small clumps that halo finders count as satellites. <a href="#bigbox">Explore the box ↓</a></figcaption>
+    </figure>
+  </div>
+</section>
+
+<!-- ============================== 1 TIME-LAPSE ============================== -->
+<section class="sec" id="timelapse" aria-labelledby="tl-h">
+  <div class="wrap">
+    <div class="prose">
+      <p class="secnum">01 · Two universes, one set of ripples</p>
+      <h2 id="tl-h">Same skeleton, <em>missing pebbles</em></h2>
+      <p class="lede">Both runs start at redshift 63 from identical initial phases. The cold run keeps every small ripple; the warm run has them erased below a half-mode mass of 9.5&times;10<sup>11</sup>&nbsp;h<sup>−1</sup>M<sub>☉</sub>. Drag across the picture to wipe between them.</p>
+    </div>
+    <div class="stage">
+      <div class="tl">
+        <div>
+          <div class="plate tl-view" id="tlView" tabindex="0" role="group" aria-roledescription="time-lapse comparison" aria-label="Projected dark-matter density, cold dark matter on the left of the divider, warm dark matter on the right. Arrow keys step through time, space plays or pauses, Shift plus arrows move the divider.">
+            <canvas id="tlCanvas" width="640" height="640" aria-hidden="true"></canvas>
+            <div class="loadbar"><i id="tlLoad"></i></div>
+            <span class="tag l" id="tlTagL">CDM</span>
+            <span class="tag r" id="tlTagR">WDM · 0.28 keV</span>
+            <div class="handle" id="tlHandle" style="left:50%"></div>
+            <div class="hud" aria-hidden="true"><span id="tlHudA">a = 1.000 · z = 0.00</span><br><span class="t" id="tlHudT">13.47 Gyr after the Big Bang</span></div>
+            <div class="scale" aria-hidden="true"><span id="tlScaleTxt">5 h⁻¹ Mpc</span><i id="tlScaleBar" style="width:25%"></i></div>
+          </div>
+          <div class="transport">
+            <button class="play" id="tlPlay" type="button" aria-label="Play">
+              <svg viewBox="0 0 24 24" fill="currentColor" id="tlPlayIcon"><path d="M8 5.5v13l11-6.5z"/></svg>
+            </button>
+            <div class="scrub">
+              <label class="sr" for="tlScrub">Cosmic time (scale factor)</label>
+              <input type="range" id="tlScrub" min="0" max="149" step="1" value="149">
+              <div class="timeaxis" aria-hidden="true"><span>a = 0.05 · z = 19</span><span>today · a = 1</span></div>
+            </div>
+          </div>
+        </div>
+        <div class="tl-side">
+          <div class="panel">
+            <div class="clock" aria-live="off">
+              <span>scale factor</span><b id="tlA">1.000</b>
+              <span>redshift</span><b id="tlZ">0.00</b>
+              <span>cosmic time</span><b id="tlT">13.47 Gyr</b>
+              <span>universe size</span><b id="tlS">100% of today</b>
+            </div>
+          </div>
+          <div>
+            <p class="ctl-label">View</p>
+            <div class="seg" role="group" aria-label="View">
+              <button type="button" data-view="full" aria-pressed="true">Whole box</button>
+              <button type="button" data-view="zoom" aria-pressed="false">Follow biggest halo</button>
+            </div>
+          </div>
+          <div>
+            <p class="ctl-label">Compare</p>
+            <div class="seg" role="group" aria-label="Comparison mode">
+              <button type="button" data-mode="wipe" aria-pressed="true">Wipe</button>
+              <button type="button" data-mode="blink" aria-pressed="false">Blink</button>
+              <button type="button" data-mode="cdm" aria-pressed="false">CDM</button>
+              <button type="button" data-mode="wdm" aria-pressed="false">WDM</button>
+            </div>
+          </div>
+          <div>
+            <p class="ctl-label">Speed</p>
+            <div class="seg" role="group" aria-label="Playback speed">
+              <button type="button" data-speed="0.5" aria-pressed="false">0.5×</button>
+              <button type="button" data-speed="1" aria-pressed="true">1×</button>
+              <button type="button" data-speed="2" aria-pressed="false">2×</button>
+            </div>
+          </div>
+          <div class="panel">
+            <p id="tlNarr">Today: the big filaments and the most massive haloes sit in the same places in both runs. What differs is the swarm of small clumps.</p>
+            <p class="small" style="margin:0">Keys: <span class="mono">Space</span> play · <span class="mono">←/→</span> step · <span class="mono">B</span> blink · <span class="mono">Shift+←/→</span> divider</p>
+          </div>
+        </div>
+      </div>
+      <p class="cap"><b>What you are seeing.</b> Projected density of all 128³ = 2,097,152 particles in a periodic cube 20&nbsp;h<sup>−1</sup>Mpc on a side (about 93 million light-years), 150 snapshots from a = 0.05 to 1 on a fixed colour scale. <i>Follow biggest halo</i> shows a 4&nbsp;h<sup>−1</sup>Mpc cube that tracks the same Lagrangian particles in both runs as the most massive group assembles. The warm model (half-mode mass 3000 particle masses, a 0.28&nbsp;keV thermal relic) is far warmer than observations allow; it was chosen to make the physics visible, not to constrain real dark matter. Cosmic time assumes flat ΛCDM with Ω<sub>m</sub> = 0.3 and h = 0.7.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ============================== 2 3D ============================== -->
+<section class="sec" id="sky" aria-labelledby="sky-h">
+  <div class="wrap">
+    <div class="prose">
+      <p class="secnum">02 · Inside the final snapshot</p>
+      <h2 id="sky-h">Fly through the cube, then <em>warm it up</em></h2>
+      <p class="lede">Every point below is a real simulation particle at the present day. Because the two runs share initial conditions, each particle exists in both: slide from cold to warm and watch it move to where it ended up in the warm universe.</p>
+    </div>
+    <div class="stage">
+      <div class="sky">
+        <div>
+          <div class="plate sky-view" id="skyView">
+            <canvas id="skyCanvas" tabindex="0" aria-label="3D point cloud of dark-matter particles. Drag or use arrow keys to orbit, plus and minus to zoom." role="img"></canvas>
+            <span class="hint" id="skyHint">Loading 200,000 particles…</span>
+            <span class="mtag" id="skyTag" style="color:#9CCBFF">CDM</span>
+            <div class="zoomb"><button type="button" id="skyIn" aria-label="Zoom in">+</button><button type="button" id="skyOut" aria-label="Zoom out">−</button></div>
+            <div class="gate" id="skyGate" hidden><button class="btn" type="button" id="skyGateBtn">Tap to explore in 3D</button></div>
+          </div>
+          <div class="controls">
+            <div class="morph-row grow">
+              <button class="btn" type="button" id="skyCold" style="min-width:64px">Cold</button>
+              <label class="sr" for="skyMorph">Cold to warm morph</label>
+              <input type="range" id="skyMorph" min="0" max="1000" value="0" style="flex:1">
+              <button class="btn" type="button" id="skyWarm" style="min-width:64px">Warm</button>
+            </div>
+          </div>
+        </div>
+        <div class="tl-side">
+          <div>
+            <p class="ctl-label">Colour by</p>
+            <div class="seg" role="group" aria-label="Colour particles by">
+              <button type="button" data-color="0" aria-pressed="true">Density</button>
+              <button type="button" data-color="1" aria-pressed="false">Finder role</button>
+            </div>
+            <div class="keyline" id="skyKey"></div>
+          </div>
+          <div>
+            <p class="ctl-label">Go to</p>
+            <div class="presets" id="skyPresets"></div>
+          </div>
+          <label class="chk"><input type="checkbox" id="skySpin" checked> Slow auto-rotate</label>
+          <div class="panel"><p class="readout" id="skyInfo" style="margin:0">Whole 20 h⁻¹Mpc box at a = 1.</p></div>
+        </div>
+      </div>
+      <p class="cap"><b>What you are seeing.</b> A uniform random 200,000-particle subsample (80,000 on phones) of the seed-42 runs, the same seed as the time-lapse; positions quantised to 0.3&nbsp;h<sup>−1</sup>kpc. Brightness follows local density in each particle's own run; point sizes are a visual aid, not the simulation's softening. <i>Finder role</i> colours each particle by what the halo finder did with it at a = 1: bound to a central halo, bound to a satellite (the mass that is subtracted from the central), in a friends-of-friends group but unbound, or outside any group. The view re-centres periodically on the selected halo so no halo is cut by the box edge.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ============================== 3 TWIN ============================== -->
+<section class="sec" id="twin" aria-labelledby="twin-h">
+  <div class="wrap">
+    <div class="prose">
+      <p class="secnum">03 · The measurement audit</p>
+      <h2 id="twin-h">Subtract the satellites, <em>shift the share</em></h2>
+      <p class="lede">A halo finder first links particles into a friends-of-friends (FoF) group, then peels off every self-bound satellite it can resolve. What remains bound to the centre is the central halo's <i>exclusive</i> mass. Warm haloes near the cutoff carry fewer resolved satellites, so less is peeled off them.</p>
+    </div>
+    <div class="defs">
+      <div class="def"><b>FoF</b><span>All particles linked into the group (linking length 0.2 of the mean spacing). The reference mass.</span></div>
+      <div class="def"><b class="dep">exclusive</b><span>Bound mass of the central after every resolved satellite (≥ n<sub>min</sub> = 20 particles) is removed.</span></div>
+      <div class="def"><b>inclusive</b><span>Central plus all its satellites. Inclusive over FoF stays within 0.5% of unity in 3D.</span></div>
+      <div class="def"><b class="ctr">M<sub>200c</sub></b><span>Mass inside the sphere 200 times the critical density, about the potential minimum.</span></div>
+    </div>
+    <div class="note" style="max-width:80ch"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16.5v.5"/></svg>
+      <div>The audit compares <b>shares, not weights</b>. For each matched pair, <span class="mono">r = (M<sub>excl</sub>/M<sub>FoF</sub>)<sub>WDM</sub> / (M<sub>excl</sub>/M<sub>FoF</sub>)<sub>CDM</sub></span>. In 3D the warm twin is genuinely lighter in every definition (FoF shift 0.756–0.814); r &gt; 1 only means the finder hands a larger fraction of its group to the central. The bias reduces a real deficit; it cannot create an excess.</div></div>
+
+    <div class="stage" id="twinStage">
+      <div class="twin-top">
+        <div class="seg" role="tablist" aria-label="Warm dark matter model" id="twinModel">
+          <button type="button" role="tab" data-m="300" aria-selected="false">M<sub>hm</sub> 300<span class="sub">0.56 keV</span></button>
+          <button type="button" role="tab" data-m="1000" aria-selected="false">1000<span class="sub">0.39 keV</span></button>
+          <button type="button" role="tab" data-m="3000" aria-selected="true">3000<span class="sub">0.28 keV</span></button>
+        </div>
+        <div class="seg" role="group" aria-label="Simulation suite" id="twinSuite">
+          <button type="button" data-s="L20" aria-pressed="true">128³ · 5 seeds</button>
+          <button type="button" data-s="L40" aria-pressed="false">256³ · L40</button>
+        </div>
+      </div>
+      <div class="strip chart" id="twinStrip" aria-label="All matched pairs ordered by double ratio; click one to inspect it"></div>
+      <div class="controls" style="margin-top:4px">
+        <div class="stepper"><button type="button" id="twinPrev" aria-label="Previous pair">←</button><button type="button" id="twinNext" aria-label="Next pair">→</button></div>
+        <div class="chips" id="twinChips">
+          <button type="button" data-pick="median">Typical pair</button>
+          <button type="button" data-pick="tie">An exact tie</button>
+          <button type="button" data-pick="rich">Most substructure</button>
+          <button type="button" data-pick="max">Largest shift</button>
+          <button type="button" data-pick="min">Smallest</button>
+        </div>
+        <span class="readout grow" id="twinWhich" style="text-align:right"></span>
+      </div>
+      <div class="grid2" style="margin-top:6px">
+        <div>
+          <div class="halos">
+            <div class="halo"><svg id="haloC" viewBox="-100 -100 200 200" aria-hidden="true"></svg><span class="t cdm" style="color:#9CCBFF">CDM</span><span class="m" id="haloCm"></span></div>
+            <div class="halo"><svg id="haloW" viewBox="-100 -100 200 200" aria-hidden="true"></svg><span class="t" style="color:#FFB877">WDM</span><span class="m" id="haloWm"></span></div>
+          </div>
+          <p class="small" style="margin:.6rem 0 0">Schematic, not a picture: circle areas are proportional to particle counts; satellites are placed on a spiral by size. <span class="wdm">Ringed</span> satellites are subtracted; faded ones sit below the threshold and are counted with the central.</p>
+        </div>
+        <div>
+          <div class="controls" style="margin:0 0 4px;justify-content:space-between">
+            <span class="ctl-label">Mass budget</span>
+            <div class="seg" role="group" aria-label="Bar scale" id="twinScale">
+              <button type="button" data-sc="share" aria-pressed="true">Share of own FoF</button>
+              <button type="button" data-sc="abs" aria-pressed="false">Absolute</button>
+            </div>
+          </div>
+          <div class="bars" id="twinBars"></div>
+          <div class="barkey" style="margin-top:10px"><span><i style="background:var(--depth)"></i>central (exclusive)</span><span><i style="background:var(--wdm-fill)"></i>subtracted satellites</span><span><i style="background:var(--ghost)"></i>unbound in FoF</span></div>
+          <div class="formula" id="twinFormula" aria-live="polite"></div>
+          <div class="statsline" id="twinBadges"></div>
+        </div>
+      </div>
+      <div class="thr">
+        <label class="ctl-label" for="twinThr">Smallest satellite subtracted</label>
+        <input type="range" id="twinThr" min="0" max="1000" value="0">
+        <output id="twinThrOut" for="twinThr">20 particles</output>
+      </div>
+      <p class="readout" id="twinPop" aria-live="polite"></p>
+    </div>
+    <p class="cap"><b>Data.</b> Every central pair that passes the paper's rule: matched by the 20 most-bound particle IDs (or a Lagrangian fallback), geometric-mean FoF mass in [max(1.06&nbsp;M<sub>hm</sub>, 160&nbsp;m<sub>p</sub>), 6.67&nbsp;M<sub>hm</sub>). These are 825 / 300 / 120 pairs over five 128³ seeds and 1098 / 386 / 145 in the L40 box; the medians and means reproduce Table 6 of the paper exactly. Raising the threshold adds smaller satellites back to the central, the paper's add-back approximation of a shallower finder. Native reruns of the finder at 128³ with the same thresholds agree with it to within 0.003 in the median and 0.004 in the mean.</p>
+  </div>
+</section>
+
+<!-- ============================== 4 DEPTH ============================== -->
+<section class="sec" id="depth" aria-labelledby="depth-h">
+  <div class="wrap">
+    <div class="prose">
+      <p class="secnum">04 · The headline</p>
+      <h2 id="depth-h">It is mostly <em>finder depth</em></h2>
+      <p class="lede">With n<sub>min</sub> = 20 fixed, a heavier half-mode mass, or a finer resolution, lets the finder subtract relatively smaller satellites. The finder's depth is N<sub>hm</sub>/n<sub>min</sub>, the half-mode mass in units of the smallest subtractable satellite. Hold that ratio fixed and most of the trend goes away.</p>
+    </div>
+    <div class="stage">
+      <div class="controls" style="margin-top:0;justify-content:space-between">
+        <div class="seg" role="group" aria-label="Finder depth" id="depthSeg">
+          <button type="button" data-d="native_nmin20" aria-pressed="true">Native n<sub>min</sub> = 20</button>
+          <button type="button" data-d="depth_R15" aria-pressed="false">Depth 15</button>
+          <button type="button" data-d="depth_R12.5" aria-pressed="false">Depth 12.5</button>
+          <button type="button" data-d="depth_R5" aria-pressed="false">Depth 5</button>
+        </div>
+        <div class="seg" role="group" aria-label="Statistic" id="depthStat">
+          <button type="button" data-st="median" aria-pressed="true">Median</button>
+          <button type="button" data-st="mean" aria-pressed="false">Mean exp⟨ln r⟩</button>
+        </div>
+      </div>
+      <div class="chart" id="depthChart" style="margin-top:12px"></div>
+      <div class="legend" id="depthLegend"></div>
+      <p class="readout" id="depthRead" aria-live="polite" style="margin-top:.6rem"></p>
+      <div class="note" id="depthNote"></div>
+    </div>
+    <p class="cap"><b>Figure 2 and Table 4 of the paper.</b> Points with 16–84% bootstrap intervals; faint markers keep the native values in view. 2D seeds 2–11 show the mean and seed standard deviation of the per-seed medians (median view only). Points are missing where the threshold N<sub>hm</sub>/R would fall below the finder's 20-particle minimum; at N<sub>hm</sub> = 250 depth 12.5 <i>is</i> the native threshold. Fixed depth is imposed by adding satellites below N<sub>hm</sub>/R back to the central, checked against native 2D reruns with n<sub>min</sub> = 10, 40 and 60.</p>
+
+    <h3>Try it on the 3D pairs yourself</h3>
+    <div class="prose"><p>Here the curves are computed live in your browser from the matched 3D pairs. Plotted against depth instead of half-mode mass, the three warm models nearly line up: the median is pinned near 1 until the finder is deep, while the mean stays a few per cent above 1 at every depth.</p></div>
+    <div class="stage">
+      <div class="controls" style="margin-top:0;justify-content:space-between">
+        <div class="seg" role="group" aria-label="Suite" id="sandSuite">
+          <button type="button" data-s="L20" aria-pressed="true">128³ · 5 seeds</button>
+          <button type="button" data-s="L40" aria-pressed="false">256³ · L40</button>
+        </div>
+        <div class="seg" role="group" aria-label="Statistic" id="sandStat">
+          <button type="button" data-st="both" aria-pressed="true">Both</button>
+          <button type="button" data-st="median" aria-pressed="false">Median</button>
+          <button type="button" data-st="mean" aria-pressed="false">Mean</button>
+        </div>
+      </div>
+      <div class="chart" id="sandChart" style="margin-top:12px"></div>
+      <div class="legend" id="sandLegend"></div>
+      <p class="readout" id="sandRead" aria-live="polite"></p>
+    </div>
+
+    <h3 id="anat-h">Take one pair apart in 3D</h3>
+    <div class="prose"><p>These are the real particles of matched haloes from the seed-42 runs: the cold twin on the left, its warm (M<sub>hm</sub> = 3000) twin on the right, turning together. <span class="sw" style="--c:#FF5D8F">Pink</span> particles belong to satellites the finder subtracts. The cold halo has many, its warm twin almost none, so the warm halo keeps a larger share of its own mass. Raise the threshold n<sub>thr</sub> and the smaller satellites go back to the central (their rings fade). Switch the aperture to r<sub>200c</sub> and satellites centred in the outskirts stop counting. Over the sample, most of the bias goes with them; a single pair can keep more.</p></div>
+    <div class="stage">
+      <div class="sky">
+        <div>
+          <div class="plate sky-view" id="anatView">
+            <canvas id="anatCanvas" tabindex="0" role="img" aria-label="Point clouds of one matched cold and warm halo pair, side by side, coloured by finder role. Drag or use the arrow keys to orbit, plus and minus to zoom, R to reset. The readout below gives the numbers."></canvas>
+            <span class="hint" id="anatHint">Loading…</span>
+            <div class="zoomb"><button type="button" id="anatIn" aria-label="Zoom in">+</button><button type="button" id="anatOut" aria-label="Zoom out">−</button></div>
+            <div class="gate" id="anatGate" hidden><button class="btn" type="button" aria-pressed="false">Tap to explore in 3D</button></div>
+          </div>
+          <div class="controls">
+            <div class="depth-row">
+              <label for="anatDepth">Threshold n<sub>thr</sub></label>
+              <input type="range" id="anatDepth" min="0" max="1000" value="0" style="flex:1;min-width:140px">
+              <output id="anatDepthOut" for="anatDepth">n_thr = 20 · depth 150</output>
+            </div>
+            <div class="seg" role="group" aria-label="Threshold presets" id="anatDepthQuick">
+              <button type="button" data-t="20" aria-pressed="true">Native (20)</button>
+              <button type="button" data-t="200" aria-pressed="false">Depth 15 (200)</button>
+              <button type="button" data-t="600" aria-pressed="false">Depth 5 (600)</button>
+            </div>
+          </div>
+        </div>
+        <div class="side3">
+          <div><label class="ctl-label" for="anatPair">Pair</label><select class="pick" id="anatPair"></select></div>
+          <div><p class="ctl-label">Show</p>
+            <div class="seg" role="group" aria-label="Show" id="anatModel">
+              <button type="button" data-m="both" aria-pressed="true">Both</button><button type="button" data-m="cdm" aria-pressed="false">CDM</button><button type="button" data-m="wdm" aria-pressed="false">WDM</button>
+            </div></div>
+          <div><p class="ctl-label">Aperture</p>
+            <div class="seg" role="group" aria-label="Aperture" id="anatAp">
+              <button type="button" data-ap="fof" aria-pressed="true">Whole FoF group</button><button type="button" data-ap="r200c" aria-pressed="false">Inside r<sub>200c</sub></button>
+            </div></div>
+          <div class="keyline"><span><i style="background:#6EB2FF"></i>CDM central</span><span><i style="background:#FF9E44"></i>WDM central</span><span><i style="background:#FF5D8F"></i>subtracted satellite</span><span><i style="background:#5C6678"></i>FoF member, unbound</span><span><i class="ringp"></i>subtracted</span><span><i class="ringg"></i>below n<sub>thr</sub>, kept</span><span><i class="sph"></i>r<sub>200c</sub> sphere</span></div>
+          <div id="anatBars"></div>
+          <label class="chk"><input type="checkbox" id="anatSpin" checked> Slow auto-rotate</label>
+        </div>
+      </div>
+      <p class="readout" id="anatRead" aria-live="polite" style="margin-top:.8rem"></p>
+      <p class="cap"><b>Six of the 27 seed-42 window pairs at M<sub>hm</sub> = 3000</b> (128³ in 20 h<sup>−1</sup>Mpc; every FoF member drawn, positions relative to each group's centre, both twins at the same scale). The readout is exact for the pair shown and uses the paper's definitions (Sections 3.2–3.4 and 6.7): over the whole group, exclusive mass over FoF mass, with satellites below n<sub>thr</sub> returned to the central (the add-back approximation of Section 3.4); inside r<sub>200c</sub>, Table 8's whole-subhalo estimator: exclusive over bound mass in the sphere plus the outer parts of any subtracted satellites centred inside it. The two apertures therefore also use different denominators. Depth = N<sub>hm</sub>/n<sub>thr</sub>. Single pairs scatter widely: pair 2 is in the tail, and the seed-42 excl/FoF median at this M<sub>hm</sub> is 1.076.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ============================== 5 TAIL ============================== -->
+<section class="sec" id="tail" aria-labelledby="tail-h">
+  <div class="wrap">
+    <div class="prose">
+      <p class="secnum">05 · Medians versus means</p>
+      <h2 id="tail-h">A median pinned at one <em>hides a tail</em></h2>
+      <p class="lede">If neither twin has a resolved satellite, exclusive equals inclusive mass and r is often exactly 1. In 3D that happens a lot: for the coldest model only about 40% of pairs have anything to subtract. The median sits on that spike; the mean, which is what enters a mass-function calculation, does not.</p>
+    </div>
+    <div class="stage">
+      <div class="controls" style="margin-top:0;justify-content:space-between">
+        <div class="seg" role="tablist" aria-label="Warm dark matter model" id="tailModel">
+          <button type="button" role="tab" data-m="300" aria-selected="true">M<sub>hm</sub> 300</button>
+          <button type="button" role="tab" data-m="1000" aria-selected="false">1000</button>
+          <button type="button" role="tab" data-m="3000" aria-selected="false">3000</button>
+        </div>
+        <div class="seg" role="group" aria-label="Suite" id="tailSuite">
+          <button type="button" data-s="L20" aria-pressed="true">128³ · 5 seeds</button>
+          <button type="button" data-s="L40" aria-pressed="false">256³ · L40</button>
+        </div>
+      </div>
+      <div class="grid2" style="margin-top:12px">
+        <div>
+          <div class="chart" id="histChart"></div>
+          <div class="legend"><span><svg viewBox="0 0 14 14"><rect x="1" y="1" width="12" height="12" rx="2" fill="var(--depth)"/></svg>pairs with subtracted substructure</span><span><svg viewBox="0 0 14 14"><rect x="1" y="1" width="12" height="12" rx="2" fill="var(--ink-3)"/></svg>no substructure</span><span><svg viewBox="0 0 14 14"><rect x="1" y="1" width="12" height="12" rx="2" fill="var(--wdm-fill)"/></svg>exact ties, r = 1</span></div>
+        </div>
+        <div>
+          <h4 style="margin:0 0 .4rem;font:600 .92rem var(--sans)">Where the mean comes from</h4>
+          <div class="chart" id="decompChart"></div>
+          <p class="readout" id="tailRead" aria-live="polite"></p>
+        </div>
+      </div>
+    </div>
+
+    <h3>Five seeds, a bigger box, and a finer run</h3>
+    <div class="prose"><p>The pooled values are not driven by one realisation. Each row is a separate measurement at the selected warm model; the 256³/L20 runs exist only for the warmest model (N<sub>hm</sub> = 24000 at its finer resolution); seed 42 is shown, and a second seed, 43, gives a median of 1.074 [1.065, 1.102] against 1.066 [1.058, 1.094]. At the native n<sub>min</sub> = 20 these runs are eight times deeper than 128³; at matched depth 15 their medians are 1.028 and 1.030.</p></div>
+    <div class="stage">
+      <div class="controls" style="margin-top:0;justify-content:space-between">
+        <div class="seg" role="tablist" aria-label="Warm dark matter model" id="seedModel">
+          <button type="button" role="tab" data-m="300" aria-selected="false">M<sub>hm</sub> 300</button>
+          <button type="button" role="tab" data-m="1000" aria-selected="false">1000</button>
+          <button type="button" role="tab" data-m="3000" aria-selected="true">3000</button>
+        </div>
+        <label class="chk"><input type="checkbox" id="seedOld"> Seed 42 before the mesh-bug fix (superseded)</label>
+      </div>
+      <div class="chart" id="seedChart" style="margin-top:10px"></div>
+      <div class="legend"><span><svg viewBox="0 0 14 14"><circle cx="7" cy="7" r="5" fill="var(--cdm)"/></svg>median, 16–84% interval</span><span><svg viewBox="0 0 14 14"><path d="M7 1.5L12.5 7 7 12.5 1.5 7z" fill="none" stroke="var(--wdm)" stroke-width="2"/></svg>mean exp⟨ln r⟩</span></div>
+    </div>
+    <p class="cap"><b>Figure 3 of the paper.</b> Cleaning spurious fragments (Lovell et al. 2014 sphericity and the Wang–White mass) moves the L40 and pooled 128³ medians by at most 0.002 and the means by at most 0.008; at 256³/L20 (seed 42) the median goes from 1.066 to 1.068. A zero-width interval, 1.000 [1.000, 1.000], means the median lies inside the tied spike in every bootstrap replicate.</p>
+  </div>
+</section>
+
+<!-- ============================== 6 SECOND FINDER (v5.2) ============================== -->
+<section class="sec" id="ahf" aria-labelledby="ahf-h">
+  <div class="wrap">
+    <div class="prose">
+      <p class="secnum">06 · A second opinion</p>
+      <h2 id="ahf-h">An independent finder agrees on the sign, <em>and mostly on the size once you draw the same line</em></h2>
+      <p class="lede">Both finders above are ours. So we ran AHF, the Amiga Halo Finder (Knollmann &amp; Knebe 2009), on the same twenty snapshots. It weighs haloes inside a sphere, r<sub>200c</sub>, rather than over the whole friends-of-friends group. At first its bias looked two to five times smaller than ours. Subtract from our groups only the satellites centred inside the same sphere, and at native depth the gap closes for the two lighter models: the difference is mainly where the line is drawn. It does not close everywhere. For the warmest model, and whenever both finders ignore small subhaloes (fixed depth), AHF subtracts more than we do inside r<sub>200c</sub>, by up to about 2%: it misses subhaloes below about 50 particles but assigns larger masses to the ones it finds, and it splits off density peaks that our finder keeps in the central. Part of the 2% is the particle threshold itself: AHF's subhalo masses are about 1.5 times ours, and scaling its threshold by that factor leaves up to 1.2%. At M<sub>hm</sub> = 3000 half of what AHF subtracts inside r<sub>200c</sub> lies in AHF subhaloes whose particles our finder assigns mostly to the central; 33 of these 37 also contain particles of one of our satellites, so the remaining difference is mainly in how particles are assigned, not in what substructure is found. Rerun with stricter unbinding (VescTune 1.0) on all five seeds, 21 of the 37 become dominated by one of our satellites, 13 stay dominated by our central and 3 have no counterpart: AHF's subhalo count falls only from 166 to 156, while those owned by our satellites inside r<sub>200c</sub> rise from 81 to 99, and the four seed-42 objects that can be followed keep their centres and lose 26–40% of their particles. AHF's subtracted mass inside r<sub>200c</sub> falls from 1.76 to 1.12 times ours, mostly because its subhaloes shed particles of our central; the stricter cut also trims AHF's hosts. The two finders' mean shifts then match (1.026 against 1.024–1.026), but partly through these offsetting changes, not because they now subtract the same particles. Our reading is that the looser setting attaches to real satellites particles of our central that AHF's own escape-speed estimate counts as unbound to the subhalo (moving between 1 and 1.5 times the escape speed); in seed 42, 77–100% of the shed particles belong to our central and none to our satellites.</p>
+    </div>
+    <div class="cards3">
+      <div class="vcard"><span class="v cdm" id="ahfSo">1.001</span><span>Median AHF / our M<sub>200c</sub> for the same CDM haloes (seed 42, N<sub>FoF</sub> ≥ 300; 16–84%: 0.993–1.006). Same particles, same masses.</span></div>
+      <div class="vcard"><span class="v dep">≤ 0.01</span><span>Largest difference between the two finders' M<sub>200c</sub>-over-FoF double ratios, across 5 seeds × 3 warm models. The concentration effect does not depend on the finder.</span></div>
+      <div class="vcard"><span class="v wdm">≈ 23%</span><span>Typical share of the subtracted CDM satellite mass that lies inside r<sub>200c</sub> (18–43% by seed and model). Most of it sits in the halo outskirts. The share does not change between the 20 and 40 h<sup>−1</sup>Mpc boxes but doubles at eight times the mass resolution, where the native finder is also eight times deeper.</span></div>
+    </div>
+    <div class="stage">
+      <div class="controls" style="margin-top:0;justify-content:space-between">
+        <div class="seg" role="tablist" aria-label="Warm dark matter model" id="ahfModel">
+          <button type="button" role="tab" data-m="300" aria-selected="false">M<sub>hm</sub> 300</button>
+          <button type="button" role="tab" data-m="1000" aria-selected="false">1000</button>
+          <button type="button" role="tab" data-m="3000" aria-selected="true">3000</button>
+        </div>
+        <div class="seg" role="group" aria-label="Statistic" id="ahfStat">
+          <button type="button" data-st="median" aria-pressed="false">Median</button>
+          <button type="button" data-st="mean" aria-pressed="true">Mean exp⟨ln r⟩</button>
+        </div>
+      </div>
+      <div class="chart" id="ahfChart" style="margin-top:12px"></div>
+      <p class="readout" id="ahfRead" aria-live="polite"></p>
+    </div>
+    <div class="grid2" style="margin-top:1.2rem">
+      <div class="stage" style="margin-top:0">
+        <h4 style="margin:0 0 .3rem;font:600 .92rem var(--sans)">Subtracted CDM satellite mass inside r<sub>200c</sub>, by seed</h4>
+        <div class="chart" id="ahfFrac"></div>
+      </div>
+      <div class="stage" style="margin-top:0">
+        <h4 style="margin:0 0 .3rem;font:600 .92rem var(--sans)">M<sub>200c</sub>-over-FoF double ratio, ours and AHF</h4>
+        <div class="chart" id="ahfM200"></div>
+      </div>
+    </div>
+    <p class="cap"><b>Section 6.7 and Table 8 of the paper.</b> The statistic is the exclusive-over-inclusive double ratio, which needs no FoF mass and so can be computed for AHF too. "Ours · inside r<sub>200c</sub>" subtracts whole satellites whose centre lies inside r<sub>200c</sub>. The AHF values shown count all of AHF's direct subhaloes; the paper's Table 8 keeps only those centred inside r<sub>200c</sub>, which gives mean shifts of 1.007, 1.017 and 1.034 instead of 1.008, 1.019 and 1.037. Pairs are the paper's matched FoF-window centrals (816, 300 and 120 for the three models, pooled over five 128³ seeds); each AHF host is assigned to the FoF group holding most of its particles. Intervals are 16–84%, from a hierarchical bootstrap over seeds and then spatial blocks. AHF: v1.0-128, Δ = 200 relative to the critical density, at least 20 particles per halo; built for Windows with one portability patch.</p>
+
+    <h3 id="ahf3-h">Watch AHF's marginally unbound particles come off</h3>
+    <div class="prose"><p>AHF unbinds iteratively: a particle stays in a halo or subhalo only while it moves slower than VescTune times the local escape speed, computed in a spherical potential. The usual setting is 1.5, so particles moving between 1 and 1.5 times the escape speed, which AHF's own estimate counts as unbound, are kept. In seed 42, five CDM subhaloes that AHF finds at 1.5 are dominated by particles our finder assigns to the central; the four that can be followed to 1.0 are shown here. Rerun at 1.0, each keeps its centre and loses 26–40% of its particles. Of the particles each of them sheds (<span class="sw" style="--c:#D8F05A">yellow-green</span>), 77–100% belong to our central, the rest are unbound FoF members, and none belong to our satellites. What remains (<span class="sw" style="--c:#FF5D8F">pink</span>) is dominated by one of our satellites centred inside r<sub>200c</sub> (<span class="sw" style="--c:#4FD1B8">teal rings</span>). The stricter setting also tightens AHF's host, so some subhalo particles stop counting as subtracted. Over all five seeds the picture is mixed: 13 of 37 such CDM subhaloes, and all 5 warm ones, stay dominated by our central at 1.0.</p></div>
+    <div class="stage">
+      <div class="sky">
+        <div>
+          <div class="plate sky-view" id="ahf3View">
+            <canvas id="ahf3Canvas" tabindex="0" role="img" aria-label="Point cloud of one halo, coloured by what AHF puts in its subhaloes at VescTune 1.5 and 1.0. Drag or use the arrow keys to orbit, R to reset. The readout gives the counts."></canvas>
+            <span class="hint" id="ahf3Hint">Loading…</span>
+            <span class="mtag" id="ahf3Tag" style="color:#D8F05A">CDM · VescTune 1.5</span>
+            <div class="zoomb"><button type="button" id="ahf3In" aria-label="Zoom in">+</button><button type="button" id="ahf3Out" aria-label="Zoom out">−</button></div>
+            <div class="gate" id="ahf3Gate" hidden><button class="btn" type="button" aria-pressed="false">Tap to explore in 3D</button></div>
+          </div>
+          <div class="controls">
+            <div class="seg" role="group" aria-label="AHF unbinding setting" id="ahf3Vt">
+              <button type="button" data-vt="15" aria-pressed="true">VescTune 1.5 (looser)</button><button type="button" data-vt="10" aria-pressed="false">VescTune 1.0 (stricter)</button>
+            </div>
+            <button class="btn" type="button" id="ahf3Play" aria-pressed="false">Auto-toggle</button>
+            <button class="btn" type="button" id="ahf3Focus" aria-pressed="false">Zoom to the object</button>
+          </div>
+        </div>
+        <div class="side3">
+          <div><label class="ctl-label" for="ahf3Pair">Halo</label><select class="pick" id="ahf3Pair"></select></div>
+          <div><p class="ctl-label">Twin</p>
+            <div class="seg" role="group" aria-label="Twin" id="ahf3Twin">
+              <button type="button" data-tw="cdm" aria-pressed="true">CDM</button><button type="button" data-tw="wdm" aria-pressed="false">WDM</button>
+            </div></div>
+          <div><p class="ctl-label">Colour subhalo particles by</p>
+            <div class="seg" role="group" aria-label="Colour subhalo particles by" id="ahf3Color">
+              <button type="button" data-c="ahf" aria-pressed="true">AHF</button><button type="button" data-c="own">Our finder</button>
+            </div></div>
+          <div class="keyline"><span><i style="background:#FF5D8F"></i>in an AHF subhalo</span><span><i style="background:#D8F05A"></i>in it at 1.5 only (shed at 1.0)</span><span><i style="background:#FFF4DC"></i>our central (Our finder)</span><span><i style="background:#4FD1B8"></i>our satellite (Our finder)</span><span><i style="background:#6EB2FF"></i>rest of the halo</span><span><i style="background:#5C6678"></i>FoF member, unbound</span><span><i class="ringsw"></i>our satellite centred in r<sub>200c</sub></span><span><i class="sph"></i>r<sub>200c</sub> sphere</span></div>
+          <div id="ahf3Read" aria-live="polite"></div>
+          <label class="chk"><input type="checkbox" id="ahf3Spin" checked> Slow auto-rotate</label>
+        </div>
+      </div>
+      <h4 style="margin:1.2rem 0 .2rem;font:600 .92rem var(--sans)">All five seeds</h4>
+      <div id="ahf3Sum"></div>
+      <p class="cap"><b>Four of the five seed-42 CDM haloes that hold an AHF subhalo dominated by our central at VescTune 1.5</b>, the four whose subhalo can be followed to 1.0. In pair 3 the warm twin also has one (751 → 376 particles); switch the twin to see it. AHF v1.0-128 was rerun by the author with VescTune = 1.0 and every other parameter unchanged. Particle counts in the readout are over the FoF members drawn, summed over all AHF subhaloes in the halo; AHF subhalo particles outside the FoF group are not shown. Table 8 of the paper stays at the conventional 1.5; this is the sensitivity check of Section 6.7.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ============================== 6 PHYSICS ============================== -->
+<section class="sec" id="physics" aria-labelledby="phys-h">
+  <div class="wrap">
+    <div class="prose">
+      <p class="secnum">07 · When real physics wins</p>
+      <h2 id="phys-h">After infall, and inside r<sub>200c</sub>, <em>concentration takes over</em></h2>
+      <p class="lede">Two effects in the 3D runs are not finder artefacts. Warm haloes form later and are less concentrated, which makes their satellites easier to strip and moves their mass outward, beyond the r<sub>200c</sub> sphere.</p>
+    </div>
+    <div class="stage">
+      <div class="seg" role="tablist" aria-label="Physical effect" id="physTabs">
+        <button type="button" role="tab" id="tabSat" aria-controls="panSat" aria-selected="true">Satellites: before and after infall</button>
+        <button type="button" role="tab" id="tabM200" aria-controls="panM200" aria-selected="false">M<sub>200c</sub> and concentration</button>
+      </div>
+      <div role="tabpanel" id="panSat" aria-labelledby="tabSat" class="tabpanel">
+        <div class="controls" style="margin-top:0">
+          <div class="seg" role="group" aria-label="Epoch" id="satSeg">
+            <button type="button" data-k="pre" aria-pressed="true">Before infall</button>
+            <button type="button" data-k="post" aria-pressed="false">After infall (retained)</button>
+            <button type="button" data-k="mixed" aria-pressed="false">Mixed-epoch trap</button>
+          </div>
+          <label class="chk"><input type="checkbox" id="satIds" checked> ID-matched pairs (primary)</label>
+        </div>
+        <div class="chart" id="satChart" style="margin-top:10px"></div>
+        <div class="legend"><span><svg viewBox="0 0 14 14"><circle cx="7" cy="7" r="5" fill="var(--depth)"/></svg>median, 16–84%</span><span><svg viewBox="0 0 14 14"><path d="M7 1.5L12.5 7 7 12.5 1.5 7z" fill="none" stroke="var(--wdm)" stroke-width="2"/></svg>mean exp⟨ln r⟩</span></div>
+        <p class="readout" id="satRead" aria-live="polite"></p>
+      </div>
+      <div role="tabpanel" id="panM200" aria-labelledby="tabM200" class="tabpanel" hidden>
+        <div class="grid2">
+          <div>
+            <h4 style="margin:0 0 .3rem;font:600 .92rem var(--sans)">An NFW halo, cold and warm</h4>
+            <div class="chart" id="nfwChart"></div>
+            <div class="thr" style="grid-template-columns:auto 1fr auto">
+              <label class="ctl-label" for="nfwRatio">c<sub>WDM</sub> / c<sub>CDM</sub></label>
+              <input type="range" id="nfwRatio" min="40" max="100" value="56">
+              <output id="nfwRatioOut" for="nfwRatio" class="mono">0.56</output>
+              <label class="ctl-label" for="nfwC">CDM c<sub>200c</sub></label>
+              <input type="range" id="nfwC" min="40" max="140" value="70">
+              <output id="nfwCOut" for="nfwC" class="mono">7.0</output>
+            </div>
+            <p class="readout" id="nfwRead" aria-live="polite"></p>
+          </div>
+          <div>
+            <h4 style="margin:0 0 .3rem;font:600 .92rem var(--sans)">Measured against the NFW prediction</h4>
+            <div class="chart" id="m200Chart"></div>
+            <p class="readout" id="m200Read" aria-live="polite">Hover or tap a point.</p>
+          </div>
+        </div>
+        <p class="cap">The paper measures pooled median concentration ratios c<sub>W</sub>/c<sub>C</sub> of 0.563, 0.559 and 0.566 (128³, from the half-mass radius). The left panel is illustrative: the CDM concentration is a free slider, while the paper's prediction uses each pair's own concentrations. Splitting ln(M<sub>200c</sub>/M<sub>FoF</sub>) into ln(M<sub>200c</sub>/M<sub>200m</sub>) + ln(M<sub>200m</sub>/M<sub>FoF</sub>), the outer term is 0.980–0.986: the boundary contributes only −1 to −2%. Per-object correlations are weak, so the attribution rests on medians; at 256³/L20 concentration explains 64% of the log shift for seed 42 and 92% for seed 43. Propagating the ±0.05 softening uncertainty of c<sub>W</sub>/c<sub>C</sub> widens the agreement between prediction and measurement from 0.012 to about 0.02.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================== 7 SUPPRESSION ============================== -->
+<section class="sec" id="suppression" aria-labelledby="sup-h">
+  <div class="wrap">
+    <div class="prose">
+      <p class="secnum">08 · Suppression and universality</p>
+      <h2 id="sup-h">Exclusive mass <em>does not collapse to one curve</em></h2>
+      <p class="lede">Warm dark matter is constrained by counting haloes: the ratio of warm to cold halo counts falls below one at small masses. Where it crosses one half depends on the mass definition, mostly because each definition starts from a different cold-dark-matter baseline.</p>
+    </div>
+    <div class="stage">
+      <div class="controls" style="margin-top:0;justify-content:space-between">
+        <div class="seg" role="tablist" aria-label="Warm dark matter model" id="supModel">
+          <button type="button" role="tab" data-m="300" aria-selected="false">M<sub>hm</sub> 300</button>
+          <button type="button" role="tab" data-m="1000" aria-selected="false">1000</button>
+          <button type="button" role="tab" data-m="3000" aria-selected="true">3000</button>
+        </div>
+        <label class="chk"><input type="checkbox" id="supScale"> Divide out the CDM baseline, M / (c<sub>def</sub> M<sub>hm</sub>)</label>
+      </div>
+      <div class="chart" id="supChart" style="margin-top:10px"></div>
+      <div class="legend"><span><svg viewBox="0 0 14 14"><rect x="2" y="2" width="10" height="10" fill="var(--cdm)"/></svg>FoF</span><span><svg viewBox="0 0 14 14"><circle cx="7" cy="7" r="5" fill="var(--depth)"/></svg>exclusive</span><span><svg viewBox="0 0 14 14"><path d="M7 1.5L13 12.5H1z" fill="var(--counter)"/></svg>M<sub>200c</sub></span></div>
+      <p class="readout" id="supRead" aria-live="polite"></p>
+    </div>
+    <details class="more">
+      <summary>The 2D universality test, and what happened to the earlier subhalo claim</summary>
+      <div class="in">
+        <p>If suppression depended on M/M<sub>hm</sub> alone, the count ratios of the six 2D models would coincide. The covariance of that test is estimated from only 100 box patches, so it is regularised (shrinkage of a jackknife covariance) and every p-value is calibrated by bootstrapping the whole procedure. Universality is then rejected robustly for field exclusive mass, not for field FoF or subhalo exclusive M<sub>peak</sub>; for field inclusive mass it is rejected with 10×10 covariance patches but not with 5×5. Drift of the count ratio per dex in M<sub>hm</sub>, for M/M<sub>hm</sub> ≤ 10, with bootstrap errors and the calibrated p-value:</p>
+        <div class="chart" id="driftChart"></div>
+        <p class="small">A small FoF drift is still detected across ten independent 3072² seeds, which need no patch covariance: the 3000-model ratio curve lies 0.025 ± 0.008 above the 1000-model curve (p = 0.0096). Within one box it is not resolved.</p>
+        <p>The v3 page reported extra warm-dark-matter subhaloes in 2D. On the same objects, the floored inclusive peak mass equals the pre-infall inclusive peak mass (ratio 1.000 in all three models); the larger floored shift came from objects whose peak is set after infall. The paper makes no claim of a WDM subhalo excess in any definition.</p>
+      </div>
+    </details>
+    <p class="cap"><b>Figure 10 of the paper.</b> Field haloes in the 256³, 40&nbsp;h<sup>−1</sup>Mpc box, each definition against its own M/M<sub>hm</sub>, on catalogues cleaned of spurious fragments (sphericity and the Wang–White mass, applied to WDM); cleaning moves each M<sub>50</sub> by at most 1.7%. Bins with fewer than 10 CDM haloes are not shown. Baselines from Section 7.2: c<sub>def</sub> = 0.82, 0.81, 0.78 for M<sub>200c</sub> and 0.99, 0.96, 0.94 for exclusive mass. These haloes sit near the nonlinear mass M<sub>*</sub> = 3.7&times;10<sup>12</sup>&nbsp;h<sup>−1</sup>M<sub>☉</sub>, not in the dwarf regime of cosmological calibrations.</p>
+  </div>
+</section>
+
+<!-- ============================== 8 FLATLAND ============================== -->
+<section class="sec" id="flat" aria-labelledby="flat-h">
+  <div class="wrap">
+    <div class="grid2" style="align-items:center">
+      <div>
+        <p class="secnum">09 · The 2D testbed</p>
+        <h2 id="flat-h">Where the bias is <em>loudest</em></h2>
+        <p>The first testbed is two-dimensional: 6144² particles that are infinite rods in a periodic plane, as in classic 2D clustering studies. It is not a model of our universe, but it is cheap, deterministic, and deep: there the median double ratio reaches 1.215 at M<sub>hm</sub> = 3000 and 1.275 at 10<sup>4</sup>.</p>
+        <p>The 2D run also gives the cleanest resolution test. The same physical warm model at two resolutions gives 1.129 (3072²) and 1.215 (6144²) at native depth, but 1.052 and 1.051 at depth 12.5.</p>
+        <div class="tscroll"><table class="t" aria-label="2D double ratios, seed 1, 6144 squared">
+          <thead><tr><th>M<sub>hm</sub></th><th>pairs</th><th>median</th><th>mean</th><th>p<sub>sub</sub></th><th>depth 15</th></tr></thead>
+          <tbody>
+            <tr><td>300</td><td>2678</td><td>1.045</td><td>1.042</td><td>0.79</td><td>1.045</td></tr>
+            <tr><td>1000</td><td>729</td><td>1.133</td><td>1.145</td><td>0.98</td><td>1.054</td></tr>
+            <tr><td>3000</td><td>240</td><td>1.215</td><td>1.187</td><td>1.00</td><td>1.060</td></tr>
+            <tr><td>10<sup>4</sup></td><td>47</td><td>1.275</td><td>1.336</td><td>1.00</td><td>1.066</td></tr>
+          </tbody></table></div>
+        <p class="small" style="margin-top:.6rem">Tables 3 and 4 of the paper. The residual physical trend at fixed depth is +1.5% per factor of 3 in M<sub>hm</sub> (p = 0.017), +2.3% with native finder reruns.</p>
+      </div>
+      <div>
+        <div class="plate map2d" id="map2d" tabindex="0" role="group" aria-label="2D testbed density maps at a = 1, cold on the left of the divider, warm on the right. Use arrow keys to move the divider.">
+          <img src="assets/map_cdm_a1.jpg" alt="" loading="lazy" decoding="async" draggable="false">
+          <img class="top" src="assets/map_wdm_a1.jpg" alt="" loading="lazy" decoding="async" draggable="false" id="map2dTop">
+          <div class="handle" id="map2dHandle" style="left:50%;position:absolute;top:0;bottom:0;width:2px;background:#fff"></div>
+          <span class="tag l" style="position:absolute;top:12px;left:12px;font:600 .74rem var(--mono);padding:.3rem .55rem;border-radius:6px;background:rgba(5,7,12,.72);color:#9CCBFF">2D · CDM</span>
+          <span class="tag r" style="position:absolute;top:12px;right:12px;font:600 .74rem var(--mono);padding:.3rem .55rem;border-radius:6px;background:rgba(5,7,12,.72);color:#FFB877">2D · WDM</span>
+        </div>
+        <p class="cap" style="text-align:center">2D testbed, seed 1, a = 1: a window around the most massive host, cold versus warm (M<sub>hm</sub> = 3000 particle masses). Drag to compare.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================== BIG RUN (js/bigrun.js) ============================== -->
+<section class="sec" id="bigrun" aria-labelledby="br-h">
+  <div class="wrap">
+    <div class="prose">
+      <p class="secnum">New · The big run <span class="br-done-tag">complete · 5 seeds + 384³ big box</span></p>
+      <h2 id="br-h">Same haloes, <em>eight times sharper</em></h2>
+      <p class="lede">The 3D results above come mostly from 128³ boxes. We reran the same 20&nbsp;h<sup>−1</sup>Mpc boxes at 256³, five seeds, with eight times more particles per halo. The same seed in the same box grows the same haloes, so every 128³ halo can be followed to 256³.</p>
+      <p>There are two tests in one. With the finder’s 20-particle minimum unchanged, eight times more particles let it resolve satellites eight times less massive at the same physical M<sub>hm</sub>: the finder is eight times <em>deeper</em>, so the paper predicts the double ratio <em>rises</em> from 128³ to 256³. It does: 1.091 against 1.080 at M<sub>hm</sub> 3000. The second test removes the extra depth by rerunning the finder at matched depth. There the 256³ value falls back close to the 128³ curve. Depth accounts for about two-thirds of the rise on the same haloes, and the bias does not shrink with more particles.</p>
+      <p>Then a third run asked whether the box itself was too small: one 384³ simulation of a 40&nbsp;h<sup>−1</sup>Mpc box, eight times the volume, with particles 3.4 times lighter than at 128³. It gives 140 matched pairs at M<sub>hm</sub> 3000 from a single seed, more than all five 256³ seeds together, and a mean double ratio of 1.086. At matched depth all three runs agree to about 1%.</p>
+    </div>
+    <div class="br-meter stage" id="brMeter" aria-labelledby="br-meter-h">
+      <div class="br-meter-top">
+        <div class="br-kpi"><span class="ctl-label" id="br-meter-h">Seeds finished</span><span class="br-big" id="brSeedsN">–</span>
+          <span class="br-bar" id="brBar" aria-hidden="true"><i></i></span></div>
+        <div class="br-kpi"><span class="ctl-label">Matched pairs so far</span><span class="br-big" id="brPairs" data-v="0">–</span></div>
+        <div class="br-kpi"><span class="ctl-label" id="brMeanLbl">Pooled mean double ratio</span><span class="br-big wdm" id="brMean">–</span><span class="br-ci" id="brMeanCI"></span></div>
+        <div class="br-kpi"><span class="ctl-label">At matched depth 15</span><span class="br-big" id="brD15">–</span><span class="br-ci" id="brD15CI"></span></div>
+      </div>
+      <div class="br-pips" id="brPips" role="list" aria-label="Seed status"></div>
+      <div class="plate br-forest"><div class="chart" id="brForest"></div></div>
+      <p class="cap" style="margin-top:.4rem"><span class="br-live" id="brLiveNote" aria-live="polite">Loading…</span> Excl/FoF double ratio WDM/CDM on matched central pairs at M<sub>hm</sub> = <span id="brMhm">3000</span> (in 128³ particle units; switch models beside the box below), the paper’s main statistic, with the finder at its production setting. Each row is the pooled geometric mean, with its 16–84% hierarchical-bootstrap interval, after one more seed arrives; the interval should tighten as rows fill in. The blue band is the 128³ five-seed result. “At matched depth 15” is the same statistic after rerunning the finder at both resolutions with n<sub>min</sub> = N<sub>hm</sub>/15, so the two finders look equally deep.</p>
+    </div>
+
+    <h3 id="br-lad-h">Turn the finder’s depth down: all three runs nearly overlap</h3>
+    <div class="stage br-lad" aria-labelledby="br-lad-h">
+      <div class="plate br-plate"><div class="chart" id="brLadder"></div></div>
+      <div class="controls br-lad-ctl">
+        <label class="ctl-label" for="brDepth">Finder depth N<sub>hm</sub>/n<sub>min</sub></label>
+        <input type="range" id="brDepth" min="0" max="1000" value="1000" step="1" aria-describedby="brDepthOut">
+        <output id="brDepthOut" class="br-depth-out" aria-live="polite"></output>
+        <button type="button" class="btn" id="brPlay" aria-pressed="false">Sweep the depth</button>
+      </div>
+      <p class="cap">The paper’s main statistic against how deep the finder looks: N<sub>hm</sub>/n<sub>min</sub>, the number of minimum-mass subhaloes that fit in one half-mode mass (log scale). Blue: the 128³ five-seed native sweep (n<sub>min</sub> 20 to 600). Orange: the 256³ suite, pooled over its seeds, at its production setting (n<sub>min</sub> 20, so eight times deeper) and rerun natively at depth 15 and 5; small dots are single seeds. Violet: the 384³ run in a box eight times the volume (one seed) at its production setting and rerun natively at depth 15 and 5. Bars are 16–84% hierarchical-bootstrap intervals of the pooled geometric mean. If the bias were a too-few-particles artefact, the orange points would sit below the blue curve at the same depth; instead they track it to within the intervals at M<sub>hm</sub> 3000 (about 1% below), and the higher 256³ production value is the same climb continued to greater depth. At M<sub>hm</sub> 300 the 256³ point sits about 0.7% above: there the 128³ depth-15 finder runs at n<sub>min</sub> = 20, below the finder’s 32-neighbour density kernel, so that run has not converged. Across both models, depth accounts for roughly two-thirds of the 128³ → 256³ rise on the same haloes. The 384³ big box lands on the same curve at both models (depth-15 means 1.042 and 1.032), so neither box size nor resolution removes the bias. Drag the slider, or sweep it, to read the curves at one depth; “≈” marks a value interpolated between measured depths.</p>
+    </div>
+
+    <h3 id="br-384-h">The big box: 384³ in eight times the volume</h3>
+    <div class="stage br-384" aria-labelledby="br-384-h">
+      <div class="br-384-grid" id="br384"><p class="cap">Loading…</p></div>
+      <p class="cap">One 384³ run of a 40&nbsp;h<sup>−1</sup>Mpc box (seed 42), all three WDM models. N<sub>hm</sub> is the half-mode mass in this run’s own particles. “Full depth” is the finder at its production n<sub>min</sub> = 20; “depth 15” and “depth 5” rerun it natively at n<sub>min</sub> = N<sub>hm</sub>/15 and N<sub>hm</sub>/5. Values are geometric means of the excl/FoF double ratio with 16–84% hierarchical-bootstrap intervals (one seed, so these cover halo-to-halo scatter only, not seed-to-seed). “Same haloes” follows the identical haloes into a 256³ run of this box: the sharper run gives the higher ratio in every model, as the depth picture predicts. Satellite matching stays sparse (none surviving in both runs at M<sub>hm</sub> 3000), so satellites add only the sign here, as in the paper.</p>
+    </div>
+
+    <h3 id="bigbox">Inside the big box: the cosmic web, cold against warm</h3>
+    <p class="bb-lede">A 10&nbsp;h<sup>−1</sup>Mpc thick slice through the whole 40&nbsp;h<sup>−1</sup>Mpc box, rendered straight from the 56.6 million simulation particles. Both universes share one colour scale, so brightness compares directly. Drag the divider to swap cold for warm, zoom into the knots, and turn on the rings to see every matched halo pair in the slice, coloured by its double ratio.</p>
+    <div class="stage bb-stage">
+      <div class="bb-grid">
+        <div>
+          <div class="plate bb-view" id="bbView" tabindex="0" role="group" aria-label="Density map of a slice of the 384 cubed box. Left of the divider: cold dark matter. Right: the chosen warm model. Left and right arrow keys move the divider; plus and minus zoom; W A S D pan; 0 resets.">
+            <div class="bb-layer" id="bbBase"><div class="bb-world"><img id="bbImgC" src="assets/bb/slab_cdm.jpg" alt="" loading="lazy" decoding="async" draggable="false"></div></div>
+            <div class="bb-layer bb-clip" id="bbTop"><div class="bb-world"><img id="bbImgW" src="assets/bb/slab_wdm3000.jpg" alt="" loading="lazy" decoding="async" draggable="false"></div></div>
+            <div class="bb-layer bb-marks" id="bbMarksL"><div class="bb-world"><svg id="bbSvg" viewBox="0 0 1000 1000" preserveAspectRatio="none" aria-hidden="true"></svg></div></div>
+            <div class="bb-div" id="bbDiv" aria-hidden="true"><i></i></div>
+            <span class="bb-tag l">CDM</span><span class="bb-tag r" id="bbTagW">WDM · M<sub>hm</sub> 3000</span>
+            <div class="bb-tip" id="bbTip" hidden></div>
+            <div class="bb-scalebar" aria-hidden="true"><i id="bbSbar"></i><span id="bbSbarT">10 h⁻¹Mpc</span></div>
+            <div class="zoomb"><button type="button" id="bbIn" aria-label="Zoom in">+</button><button type="button" id="bbOut" aria-label="Zoom out">−</button><button type="button" id="bbReset" aria-label="Reset view">⟲</button></div>
+          </div>
+          <div class="controls">
+            <span class="ctl-label">Warm model</span>
+            <div class="seg" role="group" aria-label="Warm model shown right of the divider" id="bbModel">
+              <button type="button" data-m="wdm3000" aria-pressed="true">M<sub>hm</sub> 3000</button><button type="button" data-m="wdm1000" aria-pressed="false">1000</button><button type="button" data-m="wdm300" aria-pressed="false">300</button>
+            </div>
+            <label class="chk"><input type="checkbox" id="bbRings" checked> Matched pairs</label>
+            <button type="button" class="btn bb-blink" id="bbBlink" aria-pressed="false">Blink</button>
+          </div>
+        </div>
+        <aside class="bb-side">
+          <div class="bb-kpis">
+            <div><span class="ctl-label">Pairs in this slice</span><b class="mono" id="bbN">–</b><small id="bbNall"></small></div>
+            <div><span class="ctl-label">Their mean double ratio</span><b class="mono wdm" id="bbMean">–</b><small id="bbMeanAll"></small></div>
+            <div><span class="ctl-label">Warm above cold</span><b class="mono" id="bbUp">–</b><small>pairs with ratio &gt; 1</small></div>
+          </div>
+          <div class="bb-key">
+            <span class="ctl-label">Ring colour: double ratio</span>
+            <i class="bb-ramp" aria-hidden="true"></i>
+            <div class="bb-ramp-l"><span>0.85 · cold keeps more</span><span>1</span><span>1.25 · warm keeps more</span></div>
+          </div>
+          <p class="small bb-hint" id="bbHint">Hover or tap a ring for its numbers. Rings with a dot have a close-up below.</p>
+        </aside>
+      </div>
+      <p class="cap">384³/L40, seed 42, a = 1. Colour is log projected density, ρ/ρ̄ from 0.13 to 400, the same for every model. Rings mark the CDM member of every matched central pair whose centre lies in the slice; ring radius is 2 r<sub>200c</sub>. The smooth arcs and the thin bead-like strings along warm filaments are expected: a warm universe has almost no small-scale power, and the beads are the known spurious fragments of warm-dark-matter N-body runs, which is one reason the paper only matches haloes well above that scale.</p>
+    </div>
+
+    <h3 id="bb-cut-h">Zoom on six twins: the satellites the finder subtracts</h3>
+    <p class="bb-lede">Each close-up is a 3&nbsp;h<sup>−1</sup>Mpc cube around one matched pair at M<sub>hm</sub> 3000, cold on the left of the divider and warm on the right (move across the image to sweep it). The cold halo is studded with satellites; the finder subtracts them, so its exclusive mass is a smaller share of its FoF group. The warm twin has few, keeps a larger share, and the double ratio climbs above 1. That is the bias in one picture.</p>
+    <div class="bb-cuts" id="bbCuts"><p class="cap">Loading…</p></div>
+
+    <h3 id="b3-h">Fly through the big box in 3D</h3>
+    <p class="bb-lede">The same run in three dimensions: up to 600,000 of its 56.6 million particles, each one present in both universes, so every point can glide from where it ended up in the cold run to where it ended up in the warm one. Press play for a guided flight into the most massive halo, or orbit and zoom yourself.</p>
+    <div class="stage b3-stage">
+      <div class="plate b3-view" id="b3View">
+        <canvas id="b3Canvas" tabindex="0" role="img" aria-label="3D point cloud of the 384 cubed big box at the present day. Drag or use the arrow keys to orbit, scroll or plus and minus to zoom, C and W to switch between the cold and warm universe. The guided fly-through button narrates a flight into the most massive halo."></canvas>
+        <span class="hint b3-hint" id="b3Hint">Loading…</span>
+        <span class="b3-tag" id="b3Tag">CDM</span>
+        <p class="b3-cap" id="b3Cap" hidden aria-live="polite"></p>
+        <div class="zoomb"><button type="button" id="b3In" aria-label="Zoom in">+</button><button type="button" id="b3Out" aria-label="Zoom out">−</button></div>
+        <div class="gate" id="b3Gate" hidden><button class="btn" type="button" aria-pressed="false">Tap to explore in 3D</button></div>
+        <button type="button" class="b3-play" id="b3Tour" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z" fill="currentColor"/></svg>Play the fly-through</button>
+      </div>
+      <div class="controls b3-controls morph-row">
+        <button type="button" class="btn" id="b3Cold"><span class="cdm">●</span> Cold</button>
+        <input type="range" class="grow b3-morph" id="b3Morph" min="0" max="1000" value="0" aria-label="Blend from the cold to the warm universe">
+        <button type="button" class="btn" id="b3Warm"><span class="wdm">●</span> Warm</button>
+      </div>
+      <div class="controls">
+        <button type="button" class="btn" id="b3Home">Whole box</button>
+        <button type="button" class="btn" id="b3Big">Most massive halo</button>
+        <label class="chk"><input type="checkbox" id="b3Halos" checked> Matched-pair rings</label>
+        <label class="chk"><input type="checkbox" id="b3Spin" checked> Slow auto-rotate</label>
+      </div>
+      <p class="cap">384³/L40, seed 42, a = 1; warm model M<sub>hm</sub> 3000. A uniform random sample of particle IDs (220,000 on phones, 600,000 elsewhere), coloured and sized by the local density of its own run on a 256³ grid. The slider moves every particle in a straight line between its two end positions; that path is a visual blend, not how matter moves. Rings mark all 140 matched M<sub>hm</sub> 3000 pairs at their CDM centres, sized by r<sub>200c</sub> and coloured by the double ratio, as in the map above.</p>
+    </div>
+
+<h3 id="as-h">Watch the big box assemble</h3>
+<p class="bb-lede">Every bound subhalo with at least 100 particles in the 384³, 40&nbsp;h<sup>−1</sup>Mpc box, followed from a = 0.1 (redshift 9) to today: cold dark matter on the left, its warm twin (M<sub>hm</sub> = 3000) on the right, orbiting together. Glowing points are sized by bound mass, with centrals brighter than satellites, and glide along their merger-tree links as satellites fall into hosts and new haloes cross the threshold. Because small-scale ripples were erased in the warm run, its first haloes appear later and its filaments never fill with the cold run’s swarm of small clumps.</p>
+<div class="stage as-stage" id="as-stage">
+  <div class="plate as-view" id="as-view">
+    <canvas id="as-canvas" tabindex="0" role="img" aria-label="Interactive 3D time-lapse of dark-matter subhaloes with at least 100 particles in the 40 h^-1 Mpc box from a = 0.1 to 1, comparing cold dark matter (CDM) and warm dark matter (WDM, M_hm 3000) side by side. Drag or use arrow keys to orbit, scroll or plus and minus to zoom, R to reset, Space to play or pause, and bracket keys to step snapshots."></canvas>
+    <div class="as-loadbar" aria-hidden="true"><i id="as-load"></i></div>
+    <div class="as-div" id="as-div" aria-hidden="true"></div>
+    <span class="as-tag as-tag-c" id="as-tag-cdm">CDM · Cold <span class="as-vcount" id="as-vcount-cdm"></span></span>
+    <span class="as-tag as-tag-w" id="as-tag-wdm">WDM · M<sub>hm</sub> 3000 <span class="as-vcount" id="as-vcount-wdm"></span></span>
+    <span class="as-hint" id="as-hint">Loading subhalo time-lapse…</span>
+    <div class="zoomb">
+      <button type="button" id="as-in" aria-label="Zoom in">+</button>
+      <button type="button" id="as-out" aria-label="Zoom out">−</button>
+      <button type="button" id="as-reset" aria-label="Reset camera view">⟲</button>
+    </div>
+    <div class="as-gate" id="as-gate" hidden><button class="btn" type="button" id="as-gate-btn" aria-pressed="false">Tap to orbit in 3D</button></div>
+  </div>
+
+  <div class="as-readouts" aria-live="off">
+    <div class="as-stat" id="as-stat-cdm">
+      <span class="ctl-label">Cold · CDM</span>
+      <b class="as-big cdm mono" id="as-n-cdm">–</b>
+      <span class="as-sub" id="as-sub-cdm">subhaloes ≥ 100 particles</span>
+    </div>
+    <div class="as-stat" id="as-stat-wdm">
+      <span class="ctl-label">Warm · WDM</span>
+      <b class="as-big wdm mono" id="as-n-wdm">–</b>
+      <span class="as-sub" id="as-sub-wdm">subhaloes ≥ 100 particles</span>
+    </div>
+    <div class="as-stat">
+      <span class="ctl-label">CDM / WDM count</span>
+      <b class="as-big dep mono" id="as-ratio">–</b>
+      <span class="as-sub" id="as-ratio-sub">cold per warm subhalo</span>
+    </div>
+    <div class="as-stat">
+      <span class="ctl-label">Cosmic time</span>
+      <b class="as-big mono" id="as-age">–</b>
+      <span class="as-sub mono" id="as-az">z = – · a = –</span>
+    </div>
+  </div>
+
+  <div class="as-narr">
+    <span class="as-snap-badge mono" id="as-snap-badge">snap – / –</span>
+    <p id="as-narr">Loading the 32 snapshots of the 384³ big box…</p>
+  </div>
+
+  <div class="as-transport">
+    <button class="play" id="as-play" type="button" aria-label="Play" aria-pressed="false">
+      <svg viewBox="0 0 24 24" fill="currentColor" id="as-play-icon" aria-hidden="true"><path d="M8 5.5v13l11-6.5z"/></svg>
+    </button>
+    <div class="as-scrub">
+      <label class="sr" for="as-scrub">Cosmic time (continuous snapshot index)</label>
+      <input type="range" id="as-scrub" min="0" max="3100" step="1" value="0">
+      <div class="as-timeaxis" aria-hidden="true">
+        <span id="as-tick-0">a = 0.10 · z = 9.0</span>
+        <span id="as-tick-mid">a = 0.30 · z = 2.3</span>
+        <span id="as-tick-1">today · a = 1</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="controls as-controls">
+    <div class="as-ctl-group">
+      <span class="ctl-label">Step</span>
+      <div class="stepper">
+        <button type="button" id="as-prev" aria-label="Previous snapshot">←</button>
+        <button type="button" id="as-next" aria-label="Next snapshot">→</button>
+      </div>
+    </div>
+    <div class="as-ctl-group">
+      <span class="ctl-label">Speed</span>
+      <div class="seg" role="group" aria-label="Playback speed" id="as-speed">
+        <button type="button" data-sp="0.5" aria-pressed="false">0.5×</button>
+        <button type="button" data-sp="1" aria-pressed="true">1×</button>
+        <button type="button" data-sp="2" aria-pressed="false">2×</button>
+      </div>
+    </div>
+    <div class="as-ctl-group">
+      <span class="ctl-label">View</span>
+      <div class="seg" role="group" aria-label="Universe view" id="as-mode">
+        <button type="button" data-mode="cdm" aria-pressed="false">Cold</button>
+        <button type="button" data-mode="wdm" aria-pressed="false">Warm</button>
+        <button type="button" data-mode="both" aria-pressed="true">Both</button>
+      </div>
+    </div>
+    <label class="chk"><input type="checkbox" id="as-spin" checked> Slow auto-rotate</label>
+  </div>
+
+  <p class="sr" id="as-live" aria-live="polite"></p>
+  <p class="cap"><b>Data and display.</b> Subhalo catalogues and merger-tree links from the 384³/L40 seed-42 run (56.6 million particles, particle mass 9.41×10<sup>7</sup>&nbsp;h<sup>−1</sup>M<sub>☉</sub>; warm model M<sub>hm</sub> = 3000 in 128³ units, N<sub>hm</sub> = 10,125 particles in this run), keeping every bound subhalo with at least 100 particles (≥ 9.41×10<sup>9</sup>&nbsp;h<sup>−1</sup>M<sub>☉</sub>; the production finder runs down to 20 particles, so smaller objects are omitted here). Positions, masses and brightnesses are interpolated between the 32 saved snapshots (spaced logarithmically from a = 0.1 to 1) along each subhalo’s descendant link in the periodic 40&nbsp;h<sup>−1</sup>Mpc box: merging satellites slide into their central and fade, subhaloes without a descendant fade out, and newborn haloes crossing 100 particles fade in. This continuous motion is an interpolation for display rather than individual simulation time-steps, and point sizes and glows are visual aids on a shared warm brightness scale rather than physical halo radii. As in the maps above, the warm catalogue is uncleaned here and includes spurious low-mass filament fragments. Cosmic age assumes flat ΛCDM with Ω<sub>m</sub> = 0.3, Ω<sub>Λ</sub> = 0.7 and h = 0.7.</p>
+</div>
+    <h3 id="mt-h">The family tree of the biggest halo</h3>
+    <p class="bb-lede">Cold dark matter builds the most massive matched halo in the 384³ box from many small pieces (<span class="mono cdm" id="mt-lede-cdm">–</span> progenitor subhaloes across 32 snapshots); its warm twin (<span class="mono">M<sub>hm</sub> = 3000</span>), with almost no small haloes, assembles from far fewer (<span class="mono wdm" id="mt-lede-wdm">–</span>). Time runs from top to bottom on the same cosmic clock in both panels, with each halo’s main trunk down the centre and merging side branches fanned left and right. Press play or drag the scrubber to watch the two histories unfold, and hover or tap any node to inspect its age and bound mass.</p>
+    <div class="stage mt-stage" id="mt-stage" aria-labelledby="mt-h">
+      <div class="mt-bar">
+        <div class="mt-transport">
+          <button class="mt-play" id="mt-play" type="button" aria-label="Play merger tree growth" aria-pressed="false">
+            <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" id="mt-play-ico"><path d="M8 5.5v13l11-6.5z"/></svg>
+          </button>
+          <div class="mt-step" role="group" aria-label="Step by snapshot">
+            <button type="button" id="mt-prev" aria-label="Previous snapshot">←</button>
+            <button type="button" id="mt-next" aria-label="Next snapshot">→</button>
+          </div>
+          <div class="mt-scrub">
+            <label class="sr" for="mt-scrub">Cosmic time</label>
+            <input type="range" id="mt-scrub" min="0" max="1000" step="1" value="1000">
+            <div class="mt-timeaxis" aria-hidden="true"><span id="mt-t-start">early</span><span id="mt-t-end">today · a = 1</span></div>
+          </div>
+        </div>
+        <div class="mt-meta">
+          <span class="mt-clock mono" id="mt-clock" aria-live="off">Loading…</span>
+          <div class="seg" role="group" aria-label="Playback speed" id="mt-speed">
+            <button type="button" data-sp="0.5" aria-pressed="false">0.5×</button>
+            <button type="button" data-sp="1" aria-pressed="true">1×</button>
+            <button type="button" data-sp="2" aria-pressed="false">2×</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="mt-grid">
+        <div class="mt-col">
+          <div class="mt-kpis" aria-label="CDM live counters" aria-live="off">
+            <div class="mt-kpi"><span class="mt-k">Progenitors</span><b class="mono cdm" id="mt-cdm-nodes">–</b><span class="mt-u">nodes so far</span></div>
+            <div class="mt-kpi"><span class="mt-k">Merged in</span><b class="mono" id="mt-cdm-merged">–</b><span class="mt-u">distinct branches</span></div>
+            <div class="mt-kpi"><span class="mt-k">Root mass</span><b class="mono" id="mt-cdm-mass">–</b><span class="mt-u">h<sup>−1</sup>M<sub>☉</sub></span></div>
+          </div>
+          <div class="plate mt-plate" id="mt-cdm-plate">
+            <canvas id="mt-cdm-canvas" tabindex="0" role="img" aria-label="Cold dark matter merger tree for the most massive matched halo, with cosmic age running downward from early times at the top to today at the bottom. Hover or tap a node to inspect its age, bound particle count and mass; use Space to play or pause and arrow keys to step snapshots."></canvas>
+            <span class="mt-tag mt-tag-c" aria-hidden="true">CDM · cold</span>
+            <div class="mt-tip" id="mt-cdm-tip" hidden></div>
+          </div>
+        </div>
+
+        <div class="mt-col">
+          <div class="mt-kpis" aria-label="WDM live counters" aria-live="off">
+            <div class="mt-kpi"><span class="mt-k">Progenitors</span><b class="mono wdm" id="mt-wdm-nodes">–</b><span class="mt-u">nodes so far</span></div>
+            <div class="mt-kpi"><span class="mt-k">Merged in</span><b class="mono" id="mt-wdm-merged">–</b><span class="mt-u">distinct branches</span></div>
+            <div class="mt-kpi"><span class="mt-k">Root mass</span><b class="mono" id="mt-wdm-mass">–</b><span class="mt-u">h<sup>−1</sup>M<sub>☉</sub></span></div>
+          </div>
+          <div class="plate mt-plate" id="mt-wdm-plate">
+            <canvas id="mt-wdm-canvas" tabindex="0" role="img" aria-label="Warm dark matter (M_hm 3000) merger tree for the matched twin of the most massive halo, drawn on the same vertical cosmic-time scale as the cold dark matter panel. Hover or tap a node to inspect its age, bound particle count and mass; use Space to play or pause and arrow keys to step snapshots."></canvas>
+            <span class="mt-tag mt-tag-w" aria-hidden="true">WDM · M<sub>hm</sub> 3000</span>
+            <div class="mt-tip" id="mt-wdm-tip" hidden></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="mt-legend" aria-hidden="true">
+        <span><i class="mt-sw-line mt-sw-c"></i>CDM main trunk</span>
+        <span><i class="mt-sw-line mt-sw-w"></i>WDM main trunk</span>
+        <span><i class="mt-sw-line mt-sw-f"></i>merging side branches</span>
+        <span><i class="mt-sw-dot"></i>size &amp; width ∝ log n<sub>bound</sub></span>
+      </div>
+      <p class="readout mt-readout" id="mt-readout" aria-live="polite">Loading merger tree data…</p>
+      <p class="cap"><b>Most massive matched central pair</b> (384³/L40, seed 42; warm model M<sub>hm</sub> = 3000 in 128³ particle units, N<sub>hm</sub> = 10,125 particles in this run). Nodes are subhaloes with ≥ 20 bound particles (the halo finder’s minimum) across 32 snapshots from a = 0.1 to a = 1, one halo pair; particle mass m<sub>p</sub> = 9.41×10<sup>7</sup>&nbsp;h<sup>−1</sup>M<sub>☉</sub>. Vertical position is cosmic age in flat ΛCDM (Ω<sub>m</sub> = 0.3, Ω<sub>Λ</sub> = 0.7, h = 0.7); horizontal position is a tidy layout chosen to avoid overlap and is not a spatial coordinate. “Merged in” counts distinct non-main progenitor branches that have merged by the shown time. Individual assembly histories vary from halo to halo, and progenitors below 20 bound particles are unresolved—so the warm halo’s late first node marks when it first crosses the finder’s 20-particle floor, not when its density peak first began to collapse.</p>
+    </div>
+<h3 id="fd-h">Be the halo finder</h3>
+<p class="bb-lede">Pick a matched pair from the 384³ big box (M<sub>hm</sub> = 3000, N<sub>hm</sub> = 10,125 particles) and drag the finder threshold n<sub>thr</sub> to decide which satellites it can resolve. Every satellite at or above n<sub>thr</sub> is subtracted from its central halo's exclusive mass; anything smaller stays merged into the central. Because the cold halo carries far more small satellites than its warm twin, a shallower finder (bigger n<sub>thr</sub>, lower depth N<sub>hm</sub>/n<sub>thr</sub>) stops subtracting them mostly on the cold side, so the exclusive-mass double ratio falls toward 1: that is the paper result that <i>depth sets the bias</i>.</p>
+
+<div class="stage fd-stage" id="fd-stage">
+  <div class="fd-top">
+    <span class="ctl-label" id="fd-pair-lbl">Matched pair (M<sub>hm</sub> 3000)</span>
+    <div class="seg fd-pairs" id="fd-pairs" role="group" aria-labelledby="fd-pair-lbl"></div>
+  </div>
+
+  <div class="fd-plates">
+    <div class="plate fd-plate" id="fd-plate-cdm" role="img" aria-label="Cold dark matter 3 Mpc close-up with satellite overlay">
+      <img id="fd-img-cdm" alt="" decoding="async" draggable="false">
+      <svg id="fd-svg-cdm" class="fd-svg" viewBox="0 0 640 640" aria-hidden="true"></svg>
+      <span class="fd-tag fd-tag-c">CDM</span>
+      <span class="fd-badge" id="fd-badge-cdm" aria-hidden="true">Loading…</span>
+      <div class="fd-scale" aria-hidden="true"><i id="fd-scale-c"></i><span>0.5 h⁻¹Mpc</span></div>
+      <div class="fd-tip" id="fd-tip-cdm" hidden></div>
+    </div>
+    <div class="plate fd-plate" id="fd-plate-wdm" role="img" aria-label="Warm dark matter 3 Mpc close-up with satellite overlay">
+      <img id="fd-img-wdm" alt="" decoding="async" draggable="false">
+      <svg id="fd-svg-wdm" class="fd-svg" viewBox="0 0 640 640" aria-hidden="true"></svg>
+      <span class="fd-tag fd-tag-w">WDM · M<sub>hm</sub> 3000</span>
+      <span class="fd-badge" id="fd-badge-wdm" aria-hidden="true">Loading…</span>
+      <div class="fd-scale" aria-hidden="true"><i id="fd-scale-w"></i><span>0.5 h⁻¹Mpc</span></div>
+      <div class="fd-tip" id="fd-tip-wdm" hidden></div>
+    </div>
+  </div>
+
+  <div class="legend fd-legend" aria-hidden="true">
+    <span><i class="fd-ring-key fd-ring-sub"></i>subtracted (n<sub>bound</sub> ≥ n<sub>thr</sub>)</span>
+    <span><i class="fd-ring-key fd-ring-mrg"></i>below n<sub>thr</sub>, merged into central</span>
+    <span><i class="fd-ring-key fd-ring-r200"></i>r<sub>200c</sub> sphere</span>
+    <span><i class="fd-ring-key fd-ring-cen"></i>central halo</span>
+  </div>
+
+  <div class="fd-ctl-box">
+    <div class="fd-ctl-head">
+      <label class="ctl-label" for="fd-thr">Finder threshold n<sub>thr</sub> <span class="fd-ctl-sub">(log scale · arrow keys step)</span></label>
+      <div class="fd-thr-nums">
+        <output class="fd-thr-val mono" id="fd-thr-out" for="fd-thr">n_thr = 20 particles</output>
+        <span class="fd-depth-pill mono" id="fd-depth-out">depth = 506</span>
+      </div>
+    </div>
+    <input type="range" class="fd-slider" id="fd-thr" min="0" max="1000" step="1" value="0" aria-valuemin="0" aria-valuemax="1000" aria-valuenow="0" aria-valuetext="n_thr = 20 particles, depth 506">
+    <div class="fd-ticks" id="fd-ticks" aria-label="Threshold presets"></div>
+  </div>
+
+  <div class="fd-hud">
+    <div class="panel fd-card">
+      <h4>Exclusive share of the FoF group · excl(n<sub>thr</sub>) / n<sub>FoF</sub></h4>
+      <div class="fd-bars">
+        <div class="fd-barrow">
+          <div class="fd-bar-meta">
+            <span class="fd-who cdm">CDM</span>
+            <span class="fd-cnt mono" id="fd-cnt-cdm">–</span>
+            <span class="fd-share mono" id="fd-share-cdm">–</span>
+          </div>
+          <div class="fd-track" id="fd-bar-cdm" aria-hidden="true">
+            <i class="fd-seg-nat fd-nat-c"></i><i class="fd-seg-add fd-add-c"></i><i class="fd-seg-sub"></i><b class="fd-seg-mark"></b>
+          </div>
+        </div>
+        <div class="fd-barrow">
+          <div class="fd-bar-meta">
+            <span class="fd-who wdm">WDM</span>
+            <span class="fd-cnt mono" id="fd-cnt-wdm">–</span>
+            <span class="fd-share mono" id="fd-share-wdm">–</span>
+          </div>
+          <div class="fd-track" id="fd-bar-wdm" aria-hidden="true">
+            <i class="fd-seg-nat fd-nat-w"></i><i class="fd-seg-add fd-add-w"></i><i class="fd-seg-sub"></i><b class="fd-seg-mark"></b>
+          </div>
+        </div>
+      </div>
+      <div class="fd-barkey">
+        <span><i class="fd-sw-nat-c"></i><i class="fd-sw-nat-w"></i>central (native)</span>
+        <span><i class="fd-sw-add"></i>merged (&lt; n<sub>thr</sub>)</span>
+        <span><i class="fd-sw-sub"></i>subtracted (≥ n<sub>thr</sub>)</span>
+        <span><i class="fd-sw-unb"></i>unbound in FoF</span>
+      </div>
+    </div>
+
+    <div class="panel fd-ratio-card">
+      <div class="fd-ratio-head">
+        <div>
+          <span class="ctl-label">Double ratio r(n<sub>thr</sub>)</span>
+          <div class="fd-ratio-row">
+            <b class="fd-ratio-big mono dep" id="fd-ratio">–</b>
+            <span class="fd-ratio-sub mono" id="fd-ratio-delta"></span>
+          </div>
+        </div>
+        <div class="fd-formula mono" id="fd-formula"></div>
+      </div>
+      <div class="fd-spark-wrap">
+        <div class="fd-spark-head">
+          <span class="ctl-label">r vs depth (N<sub>hm</sub>/n<sub>thr</sub>)</span>
+          <span class="fd-spark-cur mono" id="fd-spark-cur">–</span>
+        </div>
+        <div class="chart fd-spark" id="fd-spark" role="img" aria-label="Double ratio against finder depth"></div>
+      </div>
+    </div>
+  </div>
+
+  <p class="readout fd-live" id="fd-live" aria-live="polite"></p>
+  <p class="cap"><b>Data and rule.</b> 384³/L40 big box, seed 42, a = 1 (M<sub>hm</sub> = 3000, N<sub>hm</sub> = 10,125 particles, m<sub>p</sub> = 9.41 × 10⁷ h⁻¹M☉). Each plate shows a 3 × 3 h⁻¹Mpc projection (|dz| &lt; 1.5) centred on the CDM halo; dashed circles mark each model's own r<sub>200c</sub> around its own central, and satellite circle radii scale with n<sub>bound</sub><sup>1/3</sup> (satellites outside the 3 h⁻¹Mpc frame are counted in the mass budget but not drawn). Raising n<sub>thr</sub> applies the paper's post-hoc threshold rule—returning every satellite with n<sub>bound</sub> &lt; n<sub>thr</sub> to the central's exclusive mass—which reproduces the pipeline's post-hoc values at n<sub>thr</sub> = 50, 100, 200 and 500 (and production n<sub>min</sub> = 20) exactly. Native finder reruns at higher n<sub>min</sub> (used in the paper tables) differ slightly because rerunning the finder alters linking and unbinding rather than adding whole satellites back.</p>
+</div>
+<h3 id="pk-h">Where the warm universe loses its small scales</h3>
+<p class="bb-lede">The warm universe starts with almost no small-scale ripples: at a = 0.0156 its dimensionless power Δ²(k) plunges far below the cold run at high k. As cosmic time advances, gravity transfers power from larger collapsing structures down to small scales, partly refilling that small-scale deficit by a = 1 through real nonlinear mode coupling. By the present day the total matter power spectrum P(k) has recovered much of the gap even where linear theory predicts near-zero power, which is why resolved halo counts rather than P(k) show the difference best.</p>
+<div class="stage pk-stage" id="pk-stage" aria-labelledby="pk-h">
+  <div class="controls pk-topctl">
+    <span class="ctl-label">Warm model (Chart 1)</span>
+    <div class="seg" role="group" aria-label="Warm dark matter model shown in power spectrum chart" id="pk-model">
+      <button type="button" data-m="wdm3000" aria-pressed="true">M<sub>hm</sub> 3000</button>
+      <button type="button" data-m="wdm1000" aria-pressed="false">1000</button>
+      <button type="button" data-m="wdm300" aria-pressed="false">300</button>
+    </div>
+  </div>
+  <div class="pk-grid">
+    <div class="pk-card">
+      <h4 class="pk-card-h">Dimensionless power <span class="mono">Δ²(k) = k³P / (2π²)</span></h4>
+      <div class="chart pk-chart" id="pk-chart1"><p class="pk-status">Loading power spectra…</p></div>
+      <div class="legend pk-leg" id="pk-leg1"></div>
+    </div>
+    <div class="pk-card">
+      <h4 class="pk-card-h">Warm-to-cold ratio <span class="mono">P<sub>wdm</sub> / P<sub>cdm</sub></span></h4>
+      <div class="chart pk-chart" id="pk-chart2"><p class="pk-status">Loading power spectra…</p></div>
+      <div class="legend pk-leg" id="pk-leg2"></div>
+    </div>
+  </div>
+  <div class="pk-time">
+    <div class="pk-clockbar">
+      <div class="pk-clock" id="pk-clock" aria-live="off">
+        <span>scale factor <b id="pk-a">1.000</b></span>
+        <span>redshift <b id="pk-z">0.00</b></span>
+        <span>cosmic time <b id="pk-t">13.47 Gyr</b></span>
+        <span>output <b id="pk-snap">33 / 33</b></span>
+      </div>
+      <div class="stepper pk-stepper">
+        <button type="button" id="pk-prev" aria-label="Previous output">←</button>
+        <button type="button" id="pk-next" aria-label="Next output" aria-disabled="true">→</button>
+      </div>
+    </div>
+    <div class="transport pk-transport">
+      <button class="play pk-play" id="pk-play" type="button" aria-label="Play time evolution" aria-pressed="false">
+        <svg viewBox="0 0 24 24" fill="currentColor" id="pk-play-icon" aria-hidden="true"><path d="M8 5.5v13l11-6.5z"/></svg>
+      </button>
+      <div class="scrub pk-scrub">
+        <label class="sr" for="pk-scrub">Cosmic time (33 simulation outputs from a = 0.0156 to 1)</label>
+        <input type="range" id="pk-scrub" min="0" max="32" step="1" value="32">
+        <div class="timeaxis pk-timeaxis" aria-hidden="true"><span>a = 0.0156 · z = 63.1</span><span>today · a = 1</span></div>
+      </div>
+    </div>
+  </div>
+  <div class="readout pk-readout" id="pk-readout" aria-live="polite">Loading…</div>
+  <p class="cap"><b>384³/L40, seed 42</b> (40 h<sup>−1</sup>Mpc box, 56.6 million particles; data: <span class="mono">pk384.json</span>). P(k) measured on the simulation mesh, shot noise (1.13×10<sup>−3</sup> (h<sup>−1</sup>Mpc)<sup>3</sup>) not subtracted; the shaded wedge marks where P(k) falls below twice the shot-noise level, so the early high-k upturn reflects particle-grid discreteness rather than physical clustering. Linear theory of each model is scaled to a (linear ratios P<sub>wdm</sub>/P<sub>cdm</sub> stay fixed in time). Cosmic time and redshift assume flat ΛCDM with Ω<sub>m</sub> = 0.3, Ω<sub>Λ</sub> = 0.7 and h = 0.7.</p>
+</div>
+
+    <h3 id="br-box-h">Every matched halo, in its box</h3>
+    <div class="stage">
+      <div class="sky">
+        <div>
+          <div class="plate sky-view" id="brBoxHost">
+            <canvas id="brCanvas" tabindex="0" role="img" aria-label="The 20 h^-1 Mpc box with every matched halo of the shown 256³ seeds, sized by mass and coloured by its double ratio. Drag or use the arrow keys to orbit, plus and minus to zoom, N and P to step through haloes, Escape to clear the selection, R to reset. The card beside it gives the numbers."></canvas>
+            <span class="hint" id="brHint">Loading…</span>
+            <div class="zoomb"><button type="button" id="brIn" aria-label="Zoom in">+</button><button type="button" id="brOut" aria-label="Zoom out">−</button></div>
+            <div class="gate" id="brGate" hidden><button class="btn" type="button" aria-pressed="false">Tap to explore in 3D</button></div>
+            <div class="br-scale" aria-hidden="true"><span>CDM keeps more</span><i></i><span>WDM keeps more</span></div>
+          </div>
+          <div class="controls">
+            <span class="ctl-label">Seeds</span>
+            <div class="seg br-seeds" role="group" aria-label="Seeds shown" id="brSeeds"></div>
+          </div>
+        </div>
+        <div class="side3">
+          <div><p class="ctl-label">Warm model</p>
+            <div class="seg" role="group" aria-label="Warm dark matter model" id="brModel">
+              <button type="button" data-m="wdm3000" aria-pressed="true">M<sub>hm</sub> 3000</button><button type="button" data-m="wdm300" aria-pressed="false">M<sub>hm</sub> 300</button>
+            </div></div>
+          <div class="br-card" id="brCard"></div>
+          <label class="chk"><input type="checkbox" id="brSpin" checked> Slow auto-rotate</label>
+        </div>
+      </div>
+      <p class="readout sr" id="brRead" aria-live="polite"></p>
+      <p class="cap">Positions are the CDM haloes’ centres at a = 1. Glow size follows FoF mass; colour is the halo’s excl/FoF double ratio, from white (no difference) to orange and pink (the warm twin keeps a larger share of its own mass) and blue (the cold twin keeps more). Most haloes glow warm: the bias shows up halo by halo, not just on average. Click a halo again, click empty space or press Escape to clear the selection.</p>
+    </div>
+
+    <div class="grid2 br-two">
+      <div>
+        <h3 id="br-slope-h">The same halo at 128³ and 256³</h3>
+        <div class="stage plate br-plate">
+          <div class="chart" id="brSlope"></div>
+        </div>
+        <div class="controls"><button type="button" class="btn br-full" id="brFull" aria-pressed="false" hidden>Full range</button></div>
+        <p class="sr" id="brSlopeSum"></p>
+        <p class="cap">Each line joins one halo’s double ratio at 128³ (left, production finder) to the same halo at 256³ (right, production finder; log scale). Hollow dots have no matched 128³ CDM–WDM pair. The white line joins the two geometric means over the haloes shown. Lines rising to the right are what the paper predicts: at 256³ the same finder setting is eight times deeper. Click a line, or Tab to the chart and use the arrow keys, to find the halo in the box. Chevrons mark haloes beyond the core range.</p>
+      </div>
+      <div>
+        <h3 id="br-prof-h">Where the subtracted mass sits</h3>
+        <div class="stage plate br-plate">
+          <div class="chart" id="brProfile"></div>
+        </div>
+        <p class="cap">Share of the whole-group effect, the mean ln(excl/incl) over the shown haloes, already inside a sphere of radius R about each halo’s centre (R in units of the CDM partner’s r<sub>200m</sub>; “all” is the whole group). The dashed 128³ five-seed curve exists for M<sub>hm</sub> 3000 only. At 128³ most of the effect builds up between 0.5 and 1 r<sub>200m</sub>, in the halo outskirts; at 256³ more of it sits further in, partly because of the extra finder depth (Section 6.7).</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================== 9 VALIDATION & LIMITS ============================== -->
+<section class="sec" id="limits" aria-labelledby="lim-h">
+  <div class="wrap">
+    <div class="prose">
+      <p class="secnum">10 · Validation and limits</p>
+      <h2 id="lim-h">Bit-identical runs, one fixed bug, and <em>what this is not</em></h2>
+    </div>
+    <div class="cards3">
+      <div class="vcard"><span class="v dep">byte for byte</span><span>Both codes reproduce full-length runs exactly: 2D at 3072² (all 16 snapshots) and 3D at 128³ (32 snapshots, 2515 steps each).</span></div>
+      <div class="vcard"><span class="v wdm">8.4% → 4.8×10⁻⁴</span><span>A cloud-in-cell mesh-kink bug made single modes grow spurious even harmonics. Offsetting the mesh by half a cell fixed it; every 3D run here uses the corrected code.</span></div>
+      <div class="vcard"><span class="v cdm">≤ 0.4%</span><span>Linear growth error of the lowest six k-shells at the production lattice (n = 128). 3D P³M forces: 0.41% rms against the exact periodic force.</span></div>
+    </div>
+    <div class="stage">
+      <div class="controls" style="margin-top:0;justify-content:space-between">
+        <span class="ctl-label">Linear growth error against theory, by lattice size</span>
+        <div class="seg" role="group" aria-label="Lattice size" id="growSeg">
+          <button type="button" data-n="32" aria-pressed="false">n = 32</button>
+          <button type="button" data-n="64" aria-pressed="false">64</button>
+          <button type="button" data-n="128" aria-pressed="true">128</button>
+        </div>
+      </div>
+      <div class="chart" id="growChart" style="margin-top:10px"></div>
+      <p class="cap" style="margin-top:.4rem">Figure 5 of the paper (right panel): each doubling of n reduces the residual about 3.8×, the anisotropy of a cubic lattice.</p>
+    </div>
+
+    <h3 id="conv-h">The 3D convergence tests on one chart</h3>
+    <div class="prose"><p>Below the production row, each 128³ row changes one setting: half the softening, half the time-step parameter η and step ceiling, or a PM mesh twice as fine (which also halves the scale where the mesh force hands over to the short-range force). Each marker is one seed, with its 16–84% interval. The violet row is the 256³ runs: eight times the mass resolution and half the physical softening. Their half-mode mass is the same in physical units, 24,000 of their own particles, so the native finder there is 8 times deeper; compare them at depth 15. Switch to "difference from production" to set each run against the chaotic noise, which was measured on the M<sub>hm</sub> = 3000 median.</p></div>
+    <div class="stage">
+      <div class="controls" style="margin-top:0;justify-content:space-between">
+        <div class="seg" role="group" aria-label="Statistic" id="convStat">
+          <button type="button" data-st="median" aria-pressed="true">Median</button><button type="button" data-st="mean" aria-pressed="false">Mean</button><button type="button" data-st="d15" aria-pressed="false">Depth-15 median</button>
+        </div>
+        <div class="seg" role="group" aria-label="Half-mode mass, in 128 cubed particles" id="convM">
+          <button type="button" data-m="3000" aria-pressed="true">M<sub>hm</sub> 3000</button><button type="button" data-m="1000" aria-pressed="false">1000</button><button type="button" data-m="300" aria-pressed="false">300</button>
+        </div>
+        <div class="seg" role="group" aria-label="Scale" id="convMode">
+          <button type="button" data-mode="val" aria-pressed="true">Value</button><button type="button" data-mode="dif" aria-pressed="false">Difference from production</button>
+        </div>
+      </div>
+      <div class="chart" id="convChart" style="margin-top:12px"></div>
+      <div class="legend" id="convLegend"></div>
+      <p class="readout" id="convRead" aria-live="polite" style="margin-top:.6rem"></p>
+      <details class="more"><summary>Show every value as a table</summary><div class="in tscroll" id="convTable"></div></details>
+      <p class="cap"><b>Section 4.2 of the paper</b> (128³/L20, seeds 42 and 43; the ε/2 rows are the softening-test runs). Hover, tap or tab to a marker for its value. Seed 43's production baseline is its rerun at production settings: the original run gave 1.080 on the M<sub>hm</sub> = 3000 median, and changing its softening by one part in 10<sup>9</sup> moved that to 1.049. This ± 0.03 chaotic noise was measured only on that median. Coarser softenings (F = 15, 20) are not shown; over F = 15–60 the seed-42 median at M<sub>hm</sub> = 3000 spans 1.037–1.076. Only the excl/FoF statistics are shown: M<sub>200c</sub>/FoF moves by up to 0.04 and c<sub>W</sub>/c<sub>C</sub> by about ± 0.05, and large-scale clustering is limited by the 20 and 40 h<sup>−1</sup>Mpc boxes. The 256³ runs exist only at M<sub>hm</sub> = 3000 (24,000 of their own particles); both seeds are in Table 6, which does not give seed 42's depth-15 interval.</p>
+    </div>
+
+    <h3>Run this audit on your own simulation</h3>
+    <ol class="steps">
+      <li><div><b>Match by particle ID</b> between runs that share initial phases, and report the fraction matched by a fallback.</div></li>
+      <li><div><b>Select pairs on the geometric-mean mass</b> of the two twins, so neither member's scatter biases the sample.</div></li>
+      <li><div><b>Report the median and the mean of ln r</b> of your calibration definition against FoF, with p<sub>sub</sub> and a paired bootstrap.</div></li>
+      <li><div><b>Repeat at fixed N<sub>hm</sub>/n<sub>thr</sub></b>, and quote any exclusive-mass bias together with its finder depth and its aperture (whole group or r<sub>200c</sub>).</div></li>
+    </ol>
+
+    <h3>What this is not</h3>
+    <div class="limits">
+      <div class="limit"><b>Not a constraint on real dark matter.</b>The 3D warm models (0.28–0.56 keV) are far warmer than observations allow, and their haloes lie near M<sub>*</sub>, not in the dwarf regime.</div>
+      <div class="limit"><b>Small boxes, few seeds.</b>The 3D boxes are 20 and 40 h<sup>−1</sup>Mpc; the larger boxes are single seeds, and 256³/L20 has two seeds of 25 and 18 pairs (M<sub>200c</sub>/FoF 0.853 and 0.877), so part of its M<sub>200c</sub>/FoF drop from 128³ may be seed scatter. Softening was varied on two seeds: no trend beyond chaotic realisation noise (a softening change of one part in 10<sup>9</sup> moves the M<sub>hm</sub> = 3000 median by 0.03), except about ±0.05 in the concentration ratios. Halving the time-step parameter η and the step ceiling, or doubling the PM mesh, on the same two seeds moves the M<sub>hm</sub> = 3000 median by at most 0.010.</div>
+      <div class="limit"><b>One independent finder, centrals only.</b>AHF was run on the 128³ seed suite. It reproduces the sign and trend of the bias; inside r<sub>200c</sub> it agrees with ours to within 0.6% at native depth for the two lighter models and differs by up to about 2% otherwise (1.2% with a mass-scaled threshold). It was run at VescTune 1.5, with a 1.0 rerun at M<sub>hm</sub> = 3000 as a sensitivity check, and not on L40, 256³, 2D or satellites, and a phase-space or particle-tracking finder (ROCKSTAR, HBT+) was not run.</div>
+      <div class="limit"><b>Thermal-relic cutoff, no thermal velocities.</b>Warm and cold runs differ only in the initial power spectrum, as in the FIRE and ELVIS-based warm dark matter studies (Bozek et al. 2016, 2019; Horiuchi et al. 2016; Fitts et al. 2019). Sterile-neutrino cutoffs have a different shape, which we did not simulate.</div>
+      <div class="limit"><b>2D convergence limited.</b>Softening, time-step and mesh variants at 6144² were not run for lack of disk space; 2D convergence rests on two 3072² variants, and the 2D model has no long-lived subhalo population.</div>
+      <div class="limit"><b>Satellite stripping not separated.</b>For satellites after infall, physical tidal stripping and the finder's saddle-point truncation were not disentangled. A third to two thirds of satellite twins are matched by a positional fallback rather than particle IDs; the paper treats the ID-matched values as primary.</div>
+      <div class="limit"><b>AI-assisted, not journal-reviewed.</b>Code, runs, analysis and drafting were done with AI assistance and reviewed by AI referees; the references and the literature rows of Table 9 were checked by an AI agent and await the author's confirmation. The human author directed the work.</div>
+    </div>
+  </div>
+</section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <div class="row">
+      <span>John Rice (independent researcher) · <i>Finder depth and aperture set an exclusive-bound-mass bias in matched CDM–WDM haloes</i>, v5.2, 30 November 2026</span>
+      <span style="display:flex;gap:1.2rem;flex-wrap:wrap"><a href="paper.html">Paper</a><a href="paper.html#fig-1">Figures</a><a href="v4/index.html">Previous version (v4)</a><a href="https://github.com/JohnRiceML/gpu-cosmology-testbed">Code</a></span>
+    </div>
+    <p class="small" style="margin-top:1rem">Every number on this page comes from paper v5.2, its figure data, the AHF cross-check outputs, or the matched-pair catalogues it was computed from. Visualisations (time-lapse, 3D view, schematics) are illustrations, not measurements.</p>
+  </div>
+</footer>
+
+<script src="js/app.js" defer></script>
+<script src="js/sky3d.js" defer></script>
+<script src="js/concepts3d.js" defer></script>
+<script src="js/bigrun.js" defer></script>
+<script src="js/bigbox.js" defer></script>
+<script src="js/bigbox3d.js" defer></script>
+<script src="js/assembly384.js" defer></script>
+<script src="js/mergertree.js" defer></script>
+<script src="js/finderdepth.js" defer></script>
+<script src="js/pkgrowth.js" defer></script>
+</body>
+</html>

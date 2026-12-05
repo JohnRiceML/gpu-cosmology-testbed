@@ -1,0 +1,17 @@
+[package]
+name = "subfind3d"
+version = "0.1.0"
+edition = "2024"
+description = "CPU (rayon) 3D FoF + SUBFIND-lite finder, SO masses, merger trees and streaming mode for COSMO3D1 snapshots"
+
+[lib]
+name = "subfind3d"
+path = "src/lib.rs"
+
+[[bin]]
+name = "subfind3d"
+path = "src/main.rs"
+
+[dependencies]
+rayon = "1.12.0"
+serde_json = "1.0.154"

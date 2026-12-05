@@ -1,0 +1,142 @@
+{
+ "provenance": "original seed-1 runs, exp-20261021-0022; visualisation only",
+ "models": [
+  {
+   "key": "cdm",
+   "label": "Cold dark matter",
+   "file": "universe_cdm.bin",
+   "run": "cdm",
+   "M_hm": null
+  },
+  {
+   "key": "wdm",
+   "label": "Warm dark matter (M_hm = 3000 particle masses)",
+   "file": "universe_wdm.bin",
+   "run": "wdm_khm0.31",
+   "M_hm": 3000,
+   "k_hm": 0.31231
+  }
+ ],
+ "other_runs_in_experiment": [
+  {
+   "run": "wdm_khm0.99",
+   "M_hm": 300
+  },
+  {
+   "run": "wdm_khm3.12",
+   "M_hm": 30
+  }
+ ],
+ "N": 131278,
+ "F": 16,
+ "a": [
+  0.1,
+  0.116591,
+  0.135936,
+  0.158489,
+  0.184785,
+  0.215443,
+  0.251189,
+  0.292864,
+  0.341455,
+  0.398107,
+  0.464159,
+  0.54117,
+  0.630957,
+  0.735642,
+  0.857696,
+  1.0
+ ],
+ "window": {
+  "side_box_units": 400.0,
+  "centre": [
+   1629.2825,
+   831.2161
+  ],
+  "box": 2000.0,
+  "periodic": true,
+  "note": "centre = most massive CDM host (host_id 0) of the exp-corrected re-run catalogue; verified as the CDM density peak at a = 1 in the original run (peak within 2 box units)"
+ },
+ "host": {
+  "cdm_n_fof": 912538,
+  "cdm_R_host": 23.4115,
+  "wdm_matched_n_fof": 1266160,
+  "wdm_matched_R_host": 24.3499,
+  "wdm_matched_host_id": 0,
+  "note": "FoF counts from the exp-corrected re-run catalogue (analysis/hosts.csv, ID-paired host 0 in both models). In the original run the WDM host core is about 10 box units off and less concentrated (0.47M vs 0.82M particles within r = 20), so treat the WDM count as indicative."
+ },
+ "selection": {
+  "lattice": 6144,
+  "stride": 6,
+  "offset": 3,
+  "rule": "particle IDs on the sub-lattice ix, iy = offset + k*stride that either start (lattice position) inside the window or end inside it at a = 1 in CDM or WDM; the same IDs in the same order in both files (sorted by ID)",
+  "clamped_fraction_per_frame": {
+   "cdm": [
+    0.5312695196453328,
+    0.520407075062082,
+    0.5078307104008287,
+    0.49194838434467314,
+    0.4734837520376605,
+    0.44948125352305796,
+    0.413900272703728,
+    0.372324380322674,
+    0.32185895580371426,
+    0.2586343484818477,
+    0.20954767744785874,
+    0.15774158655677264,
+    0.12073614771705846,
+    0.07456694952695805,
+    0.02803211505355048,
+    0.019873855482259024
+   ],
+   "wdm": [
+    0.5270342326970247,
+    0.5162098752266183,
+    0.5026432456314082,
+    0.486722832462408,
+    0.46744313594052317,
+    0.4426788951690306,
+    0.4041575892381054,
+    0.36776916162647205,
+    0.314972805801429,
+    0.26921494843004923,
+    0.228949252730846,
+    0.19092307926689925,
+    0.1547022349517817,
+    0.11493167171955697,
+    0.07481070704916284,
+    0.11707978488398665
+   ]
+  }
+ },
+ "binary_format": {
+  "endianness": "little",
+  "header": [
+   "8 bytes magic 'UNIV0001'",
+   "u32 N",
+   "u32 F",
+   "F x f32 a",
+   "f32 window_side_box_units",
+   "f32 centre_x",
+   "f32 centre_y"
+  ],
+  "header_bytes": 92,
+  "frames": "F x N x 2 int16 (x, y interleaved), frame-major; v = int16 * 1.2 / 32767, v in [-1.2, 1.2]; v = (minimum-image offset from centre) / (side/2); +x right, +y up (box coordinates)",
+  "clamped_sentinel": "a coordinate stored as exactly +-32767 means the particle is outside the +-1.2 frame at that epoch (clamped); in-frame values never exceed +-32766. Hide or fade such points, otherwise they pile up on the frame edge. About half of the particles are clamped at a = 0.1 because the region is strongly convergent (they flow in from outside).",
+  "density_rank": "after the frames: N x u8, local density at a = 1 in that model (4096^2 grid, Gaussian smoothing ~1 box unit), converted to a log-rank over the POOLED CDM+WDM selected particles, so 0..255 is one common scale for both files"
+ },
+ "maps": {
+  "window": [
+   "map_cdm_a1.jpg",
+   "map_wdm_a1.jpg"
+  ],
+  "box": "map_cdm_box_a1.jpg",
+  "pixels": 1600,
+  "colour": "magma-like, log10(rho/rho_mean); the two window maps share one scale",
+  "window_log10_range": [
+   -0.8,
+   2.40635930895053
+  ],
+  "orientation": "image top = +y; window maps cover exactly the window side centred on the centre; the box map covers [0, 2000)^2 with x right, y up"
+ }
+}

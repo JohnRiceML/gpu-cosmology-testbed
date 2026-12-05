@@ -623,6 +623,11 @@ impl ApplicationHandler for App {
             },
         ));
         let mut renderer = renderer;
+        if s.cosmo.science || s.cosmo.experiment {
+            // run-to-run determinism of the adaptive CFL runs: never present on the compute queue
+            renderer.set_compute_only(true);
+            println!("science/experiment run: compute only (no rendering or presentation; required for bit-identical runs)");
+        }
         if s.cosmo.force_test {
             let side = cosmo_run::lattice_side(s.mesh, s.dust, renderer.max_dust());
             let h = cosmo::BOX / s.mesh as f64;

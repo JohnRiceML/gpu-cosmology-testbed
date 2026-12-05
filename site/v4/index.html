@@ -1,0 +1,989 @@
+<title>Shadows of Warm Dark Matter</title>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="description" content="A GPU-simulated 2D universe, cold and warm dark matter from identical initial ripples, and the mass-definition illusion found inside it.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600;700&family=Inter:wght@400;500&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout concept: one fixed WebGL "sky" behind the page; text floats over it in left-anchored
+   columns, pinned chapters steer the sky on scroll, and solid night-black bands hold the numbers. */
+:root {
+  color-scheme: dark;
+  /* colour: blue-biased night neutrals, one warm accent (warm dark matter); cold is the neutral family */
+  --night: #04060b;          /* page ground */
+  --night-2: #0a0e17;        /* raised band */
+  --line: #1c2333;           /* hairlines */
+  --ink: #f2f5fb;            /* primary text */
+  --ink-2: #a9b2c6;          /* secondary text */
+  --ink-3: #6f7a92;          /* utility text */
+  --cold: #9cc4ff;           /* cold dark matter */
+  --warm: #ffae57;           /* warm dark matter: the accent */
+  --warm-deep: #c96a1d;
+  /* type */
+  --display: "Inter Tight", "Helvetica Neue", Helvetica, Arial, sans-serif;
+  --body: "Inter", "Helvetica Neue", Helvetica, Arial, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  --t-hero: clamp(2.9rem, 9.4vw, 8.6rem);
+  --t-h2: clamp(2.1rem, 5.4vw, 4.9rem);
+  --t-h3: clamp(1.25rem, 2.1vw, 1.7rem);
+  --t-lede: clamp(1.06rem, 1.45vw, 1.34rem);
+  --t-body: 1.02rem;
+  --t-util: 0.76rem;
+  /* space */
+  --gutter-l: max(16px, env(safe-area-inset-left, 0px));
+  --gutter-r: max(16px, env(safe-area-inset-right, 0px));
+  --wrap: 1180px;
+  --band: clamp(5rem, 13vh, 10rem);
+}
+*, *::before, *::after { box-sizing: border-box; }
+html { background: var(--night); scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0; background: var(--night); color: var(--ink);
+  font-family: var(--body); font-size: var(--t-body); line-height: 1.6;
+  -webkit-font-smoothing: antialiased; overflow-x: clip;
+}
+h1, h2, h3, p, ul, ol, figure, dl, dd { margin: 0; }
+ul, ol { padding: 0; list-style: none; }
+a { color: inherit; }
+:focus-visible { outline: 2px solid var(--warm); outline-offset: 3px; border-radius: 4px; }
+sub { font-size: 0.68em; line-height: 0; }
+
+.wrap {
+  width: 100%; max-width: calc(var(--wrap) + var(--gutter-l) + var(--gutter-r));
+  margin-inline: auto; padding-left: var(--gutter-l); padding-right: var(--gutter-r);
+}
+.eyebrow {
+  font-family: var(--mono); font-size: var(--t-util); letter-spacing: 0.14em; text-transform: uppercase;
+  color: var(--ink-3);
+}
+.eyebrow b { color: var(--warm); font-weight: 500; }
+.h2 {
+  font-family: var(--display); font-weight: 600; font-size: var(--t-h2); line-height: 0.98;
+  letter-spacing: -0.042em; text-wrap: balance; max-width: 15ch;
+}
+.lede { font-size: var(--t-lede); line-height: 1.5; color: var(--ink-2); max-width: 34em; text-wrap: pretty; }
+.lede strong, .prose strong { color: var(--ink); font-weight: 500; }
+.warm { color: var(--warm); }
+.cold { color: var(--cold); }
+.mono { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+
+/* ---------- the sky (fixed stage) ---------- */
+.stage { position: fixed; inset: 0; z-index: 0; background: var(--night); overflow: hidden; }
+.stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; opacity: 0; transition: opacity 1.4s ease; }
+.stage.is-live canvas { opacity: 1; }
+.stage .still { position: absolute; inset: 0; opacity: 0; transition: opacity 1.2s ease; }
+.stage .still img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.stage .still img + img { opacity: 0; }
+.stage.is-still .still { opacity: 0.62; }
+.stage::after { /* vignette */
+  content: ""; position: absolute; inset: 0; pointer-events: none;
+  background: radial-gradient(120% 90% at 50% 45%, transparent 55%, rgba(4,6,11,0.72) 100%);
+}
+main, footer { position: relative; z-index: 1; }
+.solid { background: var(--night); }
+
+/* ---------- hero ---------- */
+.hero { min-height: 100svh; display: flex; flex-direction: column; justify-content: space-between; }
+.topline { display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding-block: 1.25rem; }
+.topline .mark { font-family: var(--display); font-weight: 600; letter-spacing: -0.01em; font-size: 0.98rem; }
+.topline nav { display: flex; gap: 1.4rem; font-size: 0.9rem; color: var(--ink-2); }
+.topline nav a { text-decoration: none; padding-block: 0.35rem; }
+.topline nav a:hover { color: var(--ink); }
+.hero-foot {
+  padding-block: 5rem clamp(1.5rem, 4vh, 3rem);
+  background: linear-gradient(to top, rgba(4,6,11,0.92) 0%, rgba(4,6,11,0.6) 55%, transparent 100%);
+}
+.hero-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 21rem); gap: 2rem 3rem; align-items: end; }
+.hero h1 {
+  font-family: var(--display); font-weight: 600; font-size: var(--t-hero); line-height: 0.9;
+  letter-spacing: -0.052em; text-wrap: balance; max-width: 9.5ch;
+}
+.hero h1 em { font-style: normal; color: var(--warm); }
+.hero .sub { margin-top: 1.5rem; font-size: var(--t-lede); line-height: 1.45; color: var(--ink-2); max-width: 31em; text-wrap: pretty; }
+.epoch { display: grid; gap: 0.7rem; min-width: 0; }
+.epoch-read { font-family: var(--mono); font-variant-numeric: tabular-nums; font-size: 0.86rem; color: var(--ink-2); display: flex; flex-wrap: wrap; gap: 0.2rem 0.7rem; align-items: baseline; }
+.epoch-read .a { color: var(--ink); font-size: 1.5rem; letter-spacing: -0.02em; }
+.epoch-ctl { display: flex; align-items: center; gap: 0.75rem; }
+.epoch-note { font-family: var(--mono); font-size: var(--t-util); color: var(--ink-3); line-height: 1.5; }
+.iconbtn {
+  flex: none; width: 2.5rem; height: 2.5rem; border-radius: 50%; border: 1px solid rgba(242,245,251,0.28);
+  background: rgba(4,6,11,0.5); color: var(--ink); display: grid; place-items: center; cursor: pointer;
+  -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
+}
+.iconbtn:hover { border-color: var(--ink); }
+.iconbtn svg { width: 0.9rem; height: 0.9rem; fill: currentColor; }
+.iconbtn .i-play, .iconbtn[aria-pressed="true"] .i-pause { display: none; }
+.iconbtn[aria-pressed="true"] .i-play { display: block; }
+
+input[type="range"] {
+  -webkit-appearance: none; appearance: none; width: 100%; min-width: 0; height: 2.5rem; background: transparent; cursor: pointer; margin: 0;
+}
+input[type="range"]::-webkit-slider-runnable-track { height: 2px; background: linear-gradient(to right, var(--track-a, var(--ink-2)), var(--track-b, var(--ink-2))); border-radius: 2px; opacity: 0.75; }
+input[type="range"]::-moz-range-track { height: 2px; background: linear-gradient(to right, var(--track-a, var(--ink-2)), var(--track-b, var(--ink-2))); border-radius: 2px; opacity: 0.75; }
+input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; width: 18px; height: 18px; margin-top: -8px; border-radius: 50%; background: var(--ink); border: 0; box-shadow: 0 0 0 5px rgba(242,245,251,0.14); }
+input[type="range"]::-moz-range-thumb { width: 18px; height: 18px; border-radius: 50%; background: var(--ink); border: 0; box-shadow: 0 0 0 5px rgba(242,245,251,0.14); }
+input[type="range"]:focus-visible { outline: 2px solid var(--warm); outline-offset: 2px; }
+input[type="range"]:disabled { opacity: 0.35; cursor: default; }
+
+/* ---------- setup ---------- */
+.setup { padding-block: var(--band); background: linear-gradient(to bottom, rgba(4,6,11,0.92), rgba(4,6,11,0.78) 30%, rgba(4,6,11,0.78) 70%, rgba(4,6,11,0.5)); }
+.setup .cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2.5rem 4rem; margin-top: 3.2rem; }
+.setup h3, .steps h3 { font-family: var(--display); font-weight: 600; font-size: var(--t-h3); letter-spacing: -0.02em; line-height: 1.2; margin-top: 0.6rem; }
+.prose { color: var(--ink-2); max-width: 36em; text-wrap: pretty; }
+.setup .prose { margin-top: 0.8rem; }
+
+/* ---------- cold vs warm (pinned) ---------- */
+.pin { height: 240vh; }
+.pin-inner { position: sticky; top: 0; height: 100vh; height: 100svh; display: flex; flex-direction: column; justify-content: space-between; overflow: hidden; }
+.cw-head { padding-block: clamp(2rem, 7vh, 4.5rem) 4rem; background: linear-gradient(to bottom, rgba(4,6,11,0.9), rgba(4,6,11,0.55) 60%, transparent); }
+.cw-head .h2 { margin-top: 1rem; }
+.cw-head .lede { margin-top: 1.1rem; max-width: 30em; }
+.cw-foot { padding-block: 5rem clamp(1.25rem, 4vh, 2.5rem); background: linear-gradient(to top, rgba(4,6,11,0.94), rgba(4,6,11,0.6) 60%, transparent); }
+.cw-panel { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 26rem); gap: 1.5rem 3rem; align-items: end; }
+.cw-state { font-family: var(--display); font-weight: 600; font-size: clamp(1.6rem, 3.6vw, 3rem); letter-spacing: -0.035em; line-height: 1; }
+.cw-state span { display: block; font-family: var(--mono); font-weight: 400; font-size: 0.82rem; letter-spacing: 0; color: var(--ink-2); margin-top: 0.7rem; line-height: 1.5; }
+.cw-slider { display: grid; gap: 0.3rem; min-width: 0; }
+.cw-slider .ends { display: flex; justify-content: space-between; align-items: center; }
+.seg { font-family: var(--mono); font-size: 0.8rem; letter-spacing: 0.08em; text-transform: uppercase; background: none; border: 1px solid transparent; border-radius: 999px; padding: 0.4rem 0.85rem; color: var(--ink-3); cursor: pointer; }
+.seg[aria-pressed="true"] { border-color: currentColor; }
+.seg.c[aria-pressed="true"] { color: var(--cold); }
+.seg.w[aria-pressed="true"] { color: var(--warm); }
+#mix { --track-a: var(--cold); --track-b: var(--warm); }
+
+/* ---------- the illusion ---------- */
+.illusion { padding-block: var(--band); background: linear-gradient(to bottom, rgba(4,6,11,0.6), rgba(4,6,11,0.9) 12%, rgba(4,6,11,0.9) 88%, var(--night)); }
+.illusion .h2 { margin-top: 1rem; max-width: 13ch; }
+.illusion .lede { margin-top: 1.6rem; }
+.ill-grid { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); gap: 3rem 4.5rem; margin-top: clamp(3rem, 8vh, 6rem); align-items: start; }
+.ill-fig { position: sticky; top: max(2rem, calc(50vh - 17rem)); display: grid; gap: 1.6rem; }
+.panel { border: 1px solid var(--line); border-radius: 18px; background: rgba(10,14,23,0.72); padding: clamp(1rem, 2.2vw, 1.6rem); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
+.panel .cap { font-family: var(--mono); font-size: var(--t-util); color: var(--ink-3); line-height: 1.55; margin-top: 0.9rem; }
+.twin { display: block; width: 100%; height: auto; }
+.twin-labels { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; text-align: center; font-family: var(--mono); font-size: var(--t-util); color: var(--ink-2); line-height: 1.45; }
+.twin-labels b { display: block; font-weight: 500; }
+.twin .sat { transition: opacity 0.6s ease, stroke-opacity 0.6s ease; }
+.ill-fig[data-step="1"] .twin .ring { stroke-opacity: 0; }
+.ill-fig[data-step="1"] .twin .hole { opacity: 0; }
+.ill-fig .blk { transition: opacity 0.5s ease; }
+.ill-fig[data-step="1"] .blk:not(.b1):not(.b0), .ill-fig[data-step="2"] .blk:not(.b2):not(.b0), .ill-fig[data-step="3"] .blk:not(.b3):not(.b0) { opacity: 0.32; }
+.budget { display: grid; gap: 0.55rem; margin-top: 0.2rem; }
+.budget .row { display: grid; grid-template-columns: 6.2rem minmax(0, 1fr); gap: 0.8rem; align-items: center; font-family: var(--mono); font-size: var(--t-util); color: var(--ink-2); }
+.budget .bar { display: flex; height: 1.5rem; border-radius: 5px; overflow: hidden; gap: 2px; }
+.budget .bar i { display: grid; place-items: center; font-style: normal; color: var(--night); font-weight: 500; min-width: 0; overflow: hidden; }
+.budget .bar .c { background: var(--ink); }
+.budget .bar .s { background: var(--warm); }
+.budget .bar .u { background: #2a3347; color: var(--ink-2); }
+.budget .key { display: flex; flex-wrap: wrap; gap: 0.3rem 1.1rem; font-family: var(--mono); font-size: var(--t-util); color: var(--ink-3); margin-bottom: 0.4rem; }
+.budget .key span::before { content: ""; display: inline-block; width: 0.6rem; height: 0.6rem; border-radius: 2px; margin-right: 0.4rem; background: var(--k); }
+.flip { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.2rem 1rem; font-family: var(--display); font-weight: 600; letter-spacing: -0.04em; font-size: clamp(2.3rem, 5vw, 4rem); line-height: 1; font-variant-numeric: tabular-nums; }
+.flip .to { color: var(--ink-3); font-weight: 400; }
+.flip .was { color: var(--warm); }
+.whisk { display: block; width: 100%; margin-top: 1rem; }
+.chart text { font-family: var(--mono); font-size: 11px; fill: var(--ink-3); }
+.chart .lbl { fill: var(--ink-2); }
+.steps { display: grid; gap: clamp(3rem, 16vh, 9rem); padding-block: 2vh 6vh; }
+.steps li { transition: opacity 0.5s ease; }
+.steps .n { font-family: var(--mono); font-size: var(--t-util); letter-spacing: 0.14em; color: var(--warm); text-transform: uppercase; }
+.steps .prose { margin-top: 0.9rem; }
+.steps .fact { margin-top: 1.3rem; display: grid; gap: 0.5rem; }
+.fact div { display: flex; justify-content: space-between; gap: 1rem; align-items: baseline; border-top: 1px solid var(--line); padding-top: 0.55rem; font-size: 0.94rem; color: var(--ink-2); }
+.fact div b { font-family: var(--mono); font-weight: 500; color: var(--ink); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.has-steps .steps li:not(.on) { opacity: 0.45; }
+
+.defs { margin-top: clamp(4rem, 12vh, 8rem); display: grid; grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr); gap: 2.5rem 4.5rem; align-items: center; }
+.defs h3 { font-family: var(--display); font-weight: 600; font-size: clamp(1.7rem, 3.2vw, 2.7rem); letter-spacing: -0.035em; line-height: 1.05; text-wrap: balance; }
+.defs .prose { margin-top: 1.1rem; }
+.legend { display: flex; flex-wrap: wrap; gap: 0.4rem 1.3rem; font-family: var(--mono); font-size: var(--t-util); color: var(--ink-2); margin-bottom: 0.6rem; }
+.legend span { display: inline-flex; align-items: center; gap: 0.45rem; }
+.legend svg { width: 22px; height: 10px; flex: none; }
+
+/* ---------- numbers ---------- */
+.numbers { padding-block: var(--band); }
+.numbers .h2 { margin-top: 1rem; }
+.figs { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: clamp(2.5rem, 6vh, 4.5rem) 2.5rem; margin-top: clamp(3rem, 8vh, 5.5rem); }
+.figs li { grid-column: span 2; border-top: 1px solid var(--line); padding-top: 1.2rem; min-width: 0; }
+.figs li.wide { grid-column: span 3; }
+.figs .v { font-family: var(--display); font-weight: 600; font-size: clamp(2.7rem, 6.3vw, 5.6rem); letter-spacing: -0.055em; line-height: 0.95; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.figs .v small { font-size: 0.42em; letter-spacing: -0.02em; font-weight: 500; color: var(--ink-2); margin-left: 0.12em; }
+.figs .v s { text-decoration-thickness: 0.05em; color: var(--ink-3); font-size: 0.5em; margin-left: 0.3em; letter-spacing: -0.03em; }
+.figs .k { margin-top: 0.9rem; color: var(--ink); font-weight: 500; }
+.figs .d { margin-top: 0.35rem; color: var(--ink-3); font-size: 0.92rem; max-width: 30em; text-wrap: pretty; }
+
+/* ---------- limits ---------- */
+.limits { padding-block: var(--band); background: var(--night-2); border-block: 1px solid var(--line); }
+.limits .lgrid { display: grid; grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr); gap: 2.5rem 4.5rem; }
+.limits .h2 { margin-top: 1rem; font-size: clamp(1.9rem, 4vw, 3.4rem); max-width: 12ch; }
+.limits dl { display: grid; gap: 0; }
+.limits dl > div { display: grid; grid-template-columns: 10.5rem minmax(0, 1fr); gap: 0.4rem 1.5rem; padding-block: 1.15rem; border-top: 1px solid var(--line); }
+.limits dl > div:first-child { border-top: 0; padding-top: 0; }
+.limits dt { font-family: var(--mono); font-size: var(--t-util); letter-spacing: 0.1em; text-transform: uppercase; color: var(--warm); padding-top: 0.3rem; }
+.limits dd { color: var(--ink-2); text-wrap: pretty; }
+.limits dd a { color: var(--ink); overflow-wrap: anywhere; }
+
+/* ---------- next ---------- */
+.next { padding-block: var(--band) clamp(3rem, 8vh, 5rem); background: linear-gradient(to bottom, var(--night), rgba(4,6,11,0.55) 45%, rgba(4,6,11,0.8)); }
+.next .h2 { margin-top: 1rem; max-width: 12ch; }
+.next ol { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 2rem 2.5rem; margin-top: clamp(2.5rem, 7vh, 4.5rem); counter-reset: n; }
+.next ol li { border-top: 1px solid rgba(242,245,251,0.22); padding-top: 1rem; min-width: 0; }
+.next ol b { display: block; font-family: var(--display); font-weight: 600; font-size: 1.3rem; letter-spacing: -0.02em; line-height: 1.2; }
+.next ol span { display: block; margin-top: 0.5rem; color: var(--ink-2); font-size: 0.94rem; text-wrap: pretty; }
+.cta { display: flex; flex-wrap: wrap; gap: 0.9rem; margin-top: clamp(3rem, 9vh, 5.5rem); }
+.btn { display: inline-flex; align-items: center; gap: 0.6rem; font-family: var(--display); font-weight: 600; font-size: 1.04rem; letter-spacing: -0.01em; text-decoration: none; padding: 0.95rem 1.6rem; border-radius: 999px; border: 1px solid rgba(242,245,251,0.34); background: rgba(4,6,11,0.5); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
+.btn:hover { border-color: var(--ink); }
+.btn.primary { background: var(--ink); color: var(--night); border-color: var(--ink); }
+.btn.primary:hover { background: #fff; }
+footer { padding-block: 2rem 2.5rem; background: rgba(4,6,11,0.8); }
+footer .wrap { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.5rem 2rem; font-family: var(--mono); font-size: var(--t-util); color: var(--ink-3); }
+
+/* ---------- responsive ---------- */
+@media (max-width: 860px) {
+  .hero-grid, .cw-panel, .ill-grid, .defs, .limits .lgrid { grid-template-columns: minmax(0, 1fr); }
+  .setup .cols { grid-template-columns: minmax(0, 1fr); }
+  .ill-fig { position: static; }
+  .ill-fig .blk { opacity: 1 !important; }
+  .has-steps .steps li:not(.on) { opacity: 1; }
+  .steps { gap: 3.2rem; }
+  .figs li, .figs li.wide { grid-column: span 3; }
+  .next ol { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .limits dl > div { grid-template-columns: minmax(0, 1fr); }
+  .hero-foot { padding-top: 3rem; }
+}
+@media (max-width: 520px) {
+  .figs li, .figs li.wide { grid-column: span 6; }
+  .topline nav { gap: 1rem; }
+  .cw-head .lede { font-size: 0.98rem; }
+  .budget .row { grid-template-columns: 4.6rem minmax(0, 1fr); }
+}
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  .pin { height: auto; }
+  .pin-inner { position: relative; }
+  * { transition-duration: 0.01ms !important; }
+}
+</style>
+
+<div class="stage" id="stage" aria-hidden="true">
+  <div class="still" id="still">
+    <img id="stillCold" src="../assets/map_cdm_a1.jpg" alt="">
+    <img id="stillWarm" src="../assets/map_wdm_a1.jpg" alt="">
+  </div>
+  <canvas id="sky"></canvas>
+</div>
+
+<main>
+  <!-- 1. hero -->
+  <section class="hero" id="hero">
+    <div class="wrap topline">
+      <span class="mark">GPU Cosmology Testbed</span>
+      <nav aria-label="Project links">
+        <a href="v4-paper.html">Paper</a>
+        <a href="https://github.com/JohnRiceML/gpu-cosmology-testbed">Code</a>
+      </nav>
+    </div>
+    <div class="hero-foot">
+      <div class="wrap hero-grid">
+        <div>
+          <h1>Shadows of <em>warm</em> dark matter</h1>
+          <p class="sub">We grew cold and warm dark matter universes from identical initial ripples on a single graphics card. The surprise was an excess of warm subhaloes that turned out to be an artefact of how mass is counted.</p>
+        </div>
+        <div class="epoch" role="group" aria-label="Simulation epoch">
+          <div class="epoch-read" aria-live="off">
+            <span class="a" id="epochA">a = 1.00</span>
+            <span id="epochX">the final frame</span>
+          </div>
+          <div class="epoch-ctl">
+            <button class="iconbtn" id="playBtn" type="button" aria-pressed="false" aria-label="Pause the animation">
+              <svg class="i-pause" viewBox="0 0 12 12" aria-hidden="true"><rect x="1.5" y="1" width="3.2" height="10" rx="0.8"/><rect x="7.3" y="1" width="3.2" height="10" rx="0.8"/></svg>
+              <svg class="i-play" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 1.2v9.6a.6.6 0 0 0 .9.5l8-4.8a.6.6 0 0 0 0-1L3.4.7a.6.6 0 0 0-.9.5z"/></svg>
+            </button>
+            <input type="range" id="scrub" min="0" max="1000" value="1000" step="1" aria-label="Scale factor, from a = 0.1 to a = 1" disabled>
+          </div>
+          <p class="epoch-note" id="skyNote">Loading the simulated particles…</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- setup + question -->
+  <section class="setup" id="setup">
+    <div class="wrap">
+      <p class="eyebrow">The experiment</p>
+      <div class="cols">
+        <div>
+          <p class="eyebrow"><b>The setup</b></p>
+          <h3>A whole universe in a quarter of an hour.</h3>
+          <p class="prose">A two-dimensional cosmology code that runs on one consumer GPU: <strong>6144² particles, 37.7 million</strong>, in 10 to 20 minutes per run. Each universe starts from the same random ripples. Only the dark matter changes, cold in one run and warm in the others, so every difference you see is the physics and not the dice.</p>
+        </div>
+        <div>
+          <p class="eyebrow"><b>The question</b></p>
+          <h3>How strongly does warm dark matter erase small things?</h3>
+          <p class="prose">Warm dark matter particles stream out of the smallest ripples and smooth them away, so small haloes, and the subhaloes that orbit inside big ones, should be missing. Counting what is missing is how astronomers weigh dark matter candidates. We asked how cleanly that count can be made.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 2. cold vs warm -->
+  <section class="pin" id="coldwarm" aria-labelledby="cwTitle">
+    <div class="pin-inner">
+      <div class="cw-head">
+        <div class="wrap">
+          <p class="eyebrow">Cold <b>vs warm</b></p>
+          <h2 class="h2" id="cwTitle">Same ripples. Fewer small things.</h2>
+          <p class="lede">These are the same particles in both universes. Slide from cold to warm and the fine clumps dissolve, while the big structures stay where they were.</p>
+        </div>
+      </div>
+      <div class="cw-foot">
+        <div class="wrap cw-panel">
+          <p class="cw-state" id="cwState" aria-live="polite">Cold dark matter<span id="cwSub">Ripples on every scale survive, so haloes form at every size.</span></p>
+          <div class="cw-slider">
+            <input type="range" id="mix" min="0" max="100" value="0" step="1" aria-label="Morph between cold and warm dark matter">
+            <div class="ends">
+              <button class="seg c" id="segCold" type="button" aria-pressed="true">Cold</button>
+              <button class="seg w" id="segWarm" type="button" aria-pressed="false">Warm</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 3. the illusion -->
+  <section class="illusion" id="illusion">
+    <div class="wrap">
+      <p class="eyebrow">The <b>illusion</b></p>
+      <h2 class="h2">The extra subhaloes were never there.</h2>
+      <p class="lede">Our first analysis found <strong>more</strong> warm subhaloes than cold ones just above the cutoff, and a suspiciously sharp step. A panel of five AI expert referees doubted it. An object-by-object test settled it: the subhalo finder was weighing the same objects differently.</p>
+
+      <div class="ill-grid" id="illGrid">
+        <div class="ill-fig" id="illFig" data-step="0">
+          <figure class="panel blk b1 b2">
+            <svg class="twin" viewBox="0 0 560 224" role="img" aria-labelledby="twinT twinD">
+              <title id="twinT">One object in two universes</title>
+              <desc id="twinD">Schematic. On the left, the cold twin with six small subhaloes inside it, each ringed and removed from its mass. On the right, the warm twin of the same object with no subhaloes, so nothing is removed.</desc>
+              <defs>
+                <radialGradient id="gC" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#f2f5fb"/><stop offset="0.22" stop-color="#9cc4ff" stop-opacity="0.85"/><stop offset="0.7" stop-color="#3b62c4" stop-opacity="0.28"/><stop offset="1" stop-color="#3b62c4" stop-opacity="0"/></radialGradient>
+                <radialGradient id="gW" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#fff3e2"/><stop offset="0.22" stop-color="#ffae57" stop-opacity="0.85"/><stop offset="0.7" stop-color="#c96a1d" stop-opacity="0.28"/><stop offset="1" stop-color="#c96a1d" stop-opacity="0"/></radialGradient>
+                <radialGradient id="gS" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#f2f5fb"/><stop offset="0.5" stop-color="#9cc4ff" stop-opacity="0.7"/><stop offset="1" stop-color="#9cc4ff" stop-opacity="0"/></radialGradient>
+              </defs>
+              <circle cx="140" cy="112" r="100" fill="url(#gC)"/>
+              <circle cx="420" cy="112" r="100" fill="url(#gW)"/>
+              <g id="sats"></g>
+            </svg>
+            <div class="twin-labels" aria-hidden="true"><span><b class="cold">Cold twin</b> subhaloes subtracted</span><span><b class="warm">Warm twin</b> nothing to subtract</span></div>
+            <figcaption class="cap" id="twinCap">Schematic of one matched object. The finder gives each particle to exactly one owner, so the cold twin loses the mass of its own small subhaloes. The warm twin never formed them.</figcaption>
+          </figure>
+
+          <div class="panel blk b2">
+            <div class="budget" role="img" aria-label="Share of a group's total mass assigned to its central object: 0.54 in cold dark matter, 0.62 in warm dark matter with half-mode mass 300, 0.70 with half-mode mass 3000. The share in resolved subhaloes falls from 0.15 to 0.08 to 0.00.">
+              <div class="key"><span style="--k:var(--ink)">central object</span><span style="--k:var(--warm)">its subhaloes</span><span style="--k:#2a3347">unbound or unresolved</span></div>
+              <div class="row"><span>Cold</span><div class="bar"><i class="c" style="flex:54">0.54</i><i class="s" style="flex:15">0.15</i><i class="u" style="flex:31"></i></div></div>
+              <div class="row"><span>Warm 300</span><div class="bar"><i class="c" style="flex:62">0.62</i><i class="s" style="flex:8"></i><i class="u" style="flex:30"></i></div></div>
+              <div class="row"><span>Warm 3000</span><div class="bar"><i class="c" style="flex:70">0.70</i><i class="u" style="flex:30"></i></div></div>
+            </div>
+            <p class="cap">Where a group's mass goes, as a median fraction of its total (friends-of-friends) mass, for groups of 1000 to 3000 particles in seed 1. Warm 300 and Warm 3000 are the runs with M<sub>hm</sub> = 300 and 3000 particle masses. Central and subhalo shares were measured by a referee; the remainder is the difference.</p>
+          </div>
+
+          <div class="panel blk b3">
+            <p class="flip" aria-label="The ratio of warm to cold subhalo counts goes from 1.17 to 0.90 after the recount"><span class="was">1.17</span><span class="to">→</span><span>0.90</span></p>
+            <svg class="whisk chart" id="whisk" role="img" aria-label="Warm over cold subhalo count ratio between 1 and 7 half-mode masses. Counted at each object's own mass: 1.170 plus or minus 0.046 in seed 1 and 1.069 plus or minus 0.053 in seed 2. Counted at the cold twin's mass: 0.902 plus or minus 0.036 and 0.864 plus or minus 0.054. Control, two identical cold runs: 1.034 and 1.032."></svg>
+            <p class="cap">Warm ÷ cold subhalo counts at 1 to 7 M<sub>hm</sub>, top-30 groups, M<sub>hm</sub> = 300. Filled: each object at its own mass. Open: each warm object at its cold twin's mass. Grey: two identical cold runs. Bars are bootstrap errors.</p>
+          </div>
+        </div>
+
+        <ol class="steps" id="steps">
+          <li data-step="1">
+            <p class="n">First look</p>
+            <h3>Warm dark matter seemed to make more subhaloes, not fewer.</h3>
+            <p class="prose">Just above the cutoff, between 1 and 7 half-mode masses, the warm universe held <strong>17% more</strong> subhaloes than the cold one. A second universe with different initial ripples showed the same sign. Physics says the count should fall.</p>
+            <div class="fact">
+              <div><span>Warm ÷ cold counts, seed 1</span><b>1.170 ± 0.046</b></div>
+              <div><span>Warm ÷ cold counts, seed 2</span><b>1.069 ± 0.053</b></div>
+            </div>
+          </li>
+          <li data-step="2">
+            <p class="n">The test</p>
+            <h3>Find each object's twin and weigh them side by side.</h3>
+            <p class="prose">Both universes share particle IDs, so every subhalo can be traced to its counterpart. The <strong>same objects are 6 to 10% heavier</strong> in the warm run. The finder subtracts an object's own small subhaloes from its mass, and near the cutoff a warm object has none left to subtract.</p>
+            <div class="fact">
+              <div><span>Median mass ratio, seed 1 (467 pairs)</span><b>1.064 ± 0.028</b></div>
+              <div><span>Median mass ratio, seed 2 (386 pairs)</span><b>1.102 ± 0.030</b></div>
+              <div><span>Identical-settings repeat (control)</span><b>1.000</b></div>
+            </div>
+          </li>
+          <li data-step="3">
+            <p class="n">The recount</p>
+            <h3>Count each warm object at its cold twin's mass and the excess is gone.</h3>
+            <p class="prose">A slightly heavier object lands in a higher mass bin, and on a steep mass function that alone manufactures an excess. Recounted, the warm population is <strong>suppressed by 10 to 14%</strong>, as it should be. Warm objects also survive the finder a little more often. They are not additional objects.</p>
+            <div class="fact">
+              <div><span>Recounted ratio, seed 1</span><b>0.902 ± 0.036</b></div>
+              <div><span>Recounted ratio, seed 2</span><b>0.864 ± 0.054</b></div>
+              <div><span>Recounted control</span><b>1.032 ± 0.018</b></div>
+            </div>
+          </li>
+        </ol>
+      </div>
+
+      <div class="defs">
+        <div>
+          <p class="eyebrow">Three ways to weigh</p>
+          <h3 style="margin-top:1rem">The step was a gentle slope, multiplied by a mass shift.</h3>
+          <p class="prose">Count groups by their total mass and the suppression is a slow roll-off that approaches 1 from below, much as three-dimensional simulations find. Count subhaloes by the finder's bound mass and the curve jumps above 1. Count them at their cold twin's mass and it comes back down.</p>
+        </div>
+        <figure>
+          <div class="legend" aria-hidden="true">
+            <span><svg viewBox="0 0 22 10"><line x1="0" y1="5" x2="22" y2="5" stroke="#ffae57" stroke-width="2"/><circle cx="11" cy="5" r="3.5" fill="#ffae57"/></svg>Subhaloes, own bound mass</span>
+            <span><svg viewBox="0 0 22 10"><line x1="0" y1="5" x2="22" y2="5" stroke="#ffae57" stroke-width="1.5" stroke-dasharray="3 3"/><circle cx="11" cy="5" r="3" fill="#04060b" stroke="#ffae57" stroke-width="1.5"/></svg>Same, at the cold twin's mass</span>
+            <span><svg viewBox="0 0 22 10"><line x1="0" y1="5" x2="22" y2="5" stroke="#9cc4ff" stroke-width="2"/><rect x="8" y="2" width="6" height="6" fill="#9cc4ff"/></svg>Groups, total mass</span>
+          </div>
+          <svg class="chart" id="curves" role="img" aria-label="Warm over cold count ratio against mass in units of the half-mode mass, seed 1, half-mode mass 300. In total group mass the ratio rises smoothly from about 0.47 at 0.3 half-mode masses to about 0.9 at 8. In the finder's bound mass it rises from 0.71 at 0.5 to about 1.3 at 3 to 5. Recounted at the cold twin's mass it stays between 0.85 and 0.98."></svg>
+          <figcaption class="panel-cap" style="font-family:var(--mono);font-size:var(--t-util);color:var(--ink-3);line-height:1.55;margin-top:0.6rem">Warm ÷ cold counts, seed 1, M<sub>hm</sub> = 300 particle masses. Shaded: the window where the excess appeared. Bars are bootstrap or Poisson errors.</figcaption>
+        </figure>
+      </div>
+    </div>
+  </section>
+
+  <!-- 4. in numbers -->
+  <section class="numbers solid" id="numbers">
+    <div class="wrap">
+      <p class="eyebrow">In numbers</p>
+      <h2 class="h2">Small machine. Careful measurements.</h2>
+      <ul class="figs">
+        <li>
+          <p class="v">37.7<small>M</small></p>
+          <p class="k">particles per universe</p>
+          <p class="d">6144 × 6144, enough for haloes that each hold hundreds of resolved subhaloes.</p>
+        </li>
+        <li>
+          <p class="v">~15<small>min</small></p>
+          <p class="k">per universe, on one GPU</p>
+          <p class="d">Runs take 10 to 20 minutes on a single RTX 5080, so any analysis choice can be changed and rerun.</p>
+        </li>
+        <li>
+          <p class="v">0.3<small>%</small></p>
+          <p class="k">agreement with linear theory</p>
+          <p class="d">Early growth matches the textbook prediction to 0.3%. Two independent power-spectrum codes agree to 0.05%.</p>
+        </li>
+        <li class="wide">
+          <p class="v warm">+6–10<small>%</small></p>
+          <p class="k">same object, more mass</p>
+          <p class="d">The shift in bound mass between warm and cold twins that created the false excess. An identical-settings repeat gives exactly 1.000.</p>
+        </li>
+        <li class="wide">
+          <p class="v">1.6–2.2<small>×</small><s>6–7×</s></p>
+          <p class="k">gap between 2D and 3D</p>
+          <p class="d">Compared fairly, by collapse radius and not by mass, the 2D suppression scale is about half the 3D one. Our earlier factor of 6 to 7 compared areas with volumes.</p>
+        </li>
+        <li class="wide">
+          <p class="v">0.4<small>M<sub>hm</sub></small></p>
+          <p class="k">where half the subhaloes are gone</p>
+          <p class="d">0.40 ± 0.02 statistical, ± 0.1 systematic. This number barely moves between mass definitions. The sharpness of the knee does.</p>
+        </li>
+        <li class="wide">
+          <p class="v">0.91</p>
+          <p class="k">low-mass slope, the same as 3D</p>
+          <p class="d">Far below the cutoff the counts fall with the same logarithmic slope that three-dimensional simulations report (0.90 to 0.99).</p>
+        </li>
+      </ul>
+    </div>
+  </section>
+
+  <!-- 5. limits -->
+  <section class="limits" id="limits">
+    <div class="wrap lgrid">
+      <div>
+        <p class="eyebrow">Read this <b>before quoting it</b></p>
+        <h2 class="h2">What this is not.</h2>
+      </div>
+      <dl>
+        <div><dt>A toy universe</dt><dd>Two-dimensional gravity in an Einstein–de Sitter box, in code units. The algorithms are the ones used in 3D analyses; the universe is not ours. Nothing here constrains real dark matter.</dd></div>
+        <div><dt>One model sets M<sub>50</sub></dt><dd>The half-suppression mass rests on a single warm model. Softening is not converged (doubling it moves M<sub>50</sub> by −20 ± 8%) and resolution convergence is not established.</dd></div>
+        <div><dt>Reviewed by AI</dt><dd>The referees were a panel of five AI experts, not a journal. No human peer review has taken place, and the paper says where numbers came from referees and were not regenerated.</dd></div>
+        <div><dt>Open to inspection</dt><dd>The code is public at <a href="https://github.com/JohnRiceML/gpu-cosmology-testbed">github.com/JohnRiceML/gpu-cosmology-testbed</a>. It has no licence yet, so it can be read but not reused until one is added.</dd></div>
+      </dl>
+    </div>
+  </section>
+
+  <!-- 6. next -->
+  <section class="next" id="next">
+    <div class="wrap">
+      <p class="eyebrow">What's <b>next</b></p>
+      <h2 class="h2">A test to run in three dimensions.</h2>
+      <p class="lede" style="margin-top:1.4rem">What this work offers a 3D study is a check, not a number: match the objects between your cold and warm runs before you count them.</p>
+      <ol>
+        <li><b>Three dimensions</b><span>The same code structure in 3D, where one matching test would show whether the effect has the same sign and size.</span></li>
+        <li><b>Longer, denser runs</b><span>64 snapshots, softening and resolution ladders, a box-size test and second-order initial conditions.</span></li>
+        <li><b>A better finder</b><span>Jacobi-radius unbinding and an inclusive mass that keeps an object's subhaloes on its books.</span></li>
+        <li><b>More seeds</b><span>More realisations and intermediate warm models, so M<sub>50</sub> no longer rests on one run.</span></li>
+      </ol>
+      <div class="cta">
+        <a class="btn primary" href="v4-paper.html">Read the full paper <span aria-hidden="true">→</span></a>
+        <a class="btn" href="https://github.com/JohnRiceML/gpu-cosmology-testbed">View the code on GitHub</a>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <span>John Rice · paper version 3 · 29 November 2026</span>
+    <span id="prov">Particles shown are a subsample of real simulation output.</span>
+  </div>
+</footer>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+(function () {
+  'use strict';
+  var BASE = '../assets/';
+  var RM = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var $ = function (id) { return document.getElementById(id); };
+  var clamp = function (v, a, b) { return v < a ? a : v > b ? b : v; };
+  var smooth = function (t) { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); };
+  var SVGNS = 'http://www.w3.org/2000/svg';
+
+  /* ================= static figures (work without WebGL) ================= */
+
+  // Twin schematic: six subhaloes inside the cold twin.
+  (function () {
+    var g = $('sats'), pts = [[92, 84, 13], [176, 70, 10], [188, 136, 15], [118, 160, 11], [78, 128, 8], [150, 108, 7]];
+    var h = '';
+    pts.forEach(function (p) {
+      h += '<circle class="sat hole" cx="' + p[0] + '" cy="' + p[1] + '" r="' + (p[2] + 3) + '" fill="#04060b" fill-opacity="0.78"/>' +
+           '<circle class="sat" cx="' + p[0] + '" cy="' + p[1] + '" r="' + p[2] + '" fill="url(#gS)"/>' +
+           '<circle class="sat ring" cx="' + p[0] + '" cy="' + p[1] + '" r="' + (p[2] + 3) + '" fill="none" stroke="#ffae57" stroke-width="1.3" stroke-dasharray="3 3"/>';
+    });
+    g.innerHTML = h;
+  })();
+
+  // Fallback numbers transcribed from the paper (Table 5, Section 6.3, Fig. 1). curves.json overrides them.
+  var DATA = {
+    whisk: [
+      { label: 'Seed 1', raw: [1.170, 0.046], rec: [0.902, 0.036] },
+      { label: 'Seed 2', raw: [1.069, 0.053], rec: [0.864, 0.054] },
+      { label: 'Control', raw: [1.034, 0.021], rec: [1.032, 0.018], ctl: true }
+    ],
+    curves: {
+      own: { x: [0.5296, 0.8393, 1.33, 2.108, 3.341, 5.296, 8.393], y: [0.7096, 0.8203, 1.133, 1.103, 1.298, 1.286, 0.9592], e: [0.0348, 0.0496, 0.0802, 0.1035, 0.1418, 0.2012, 0.152] },
+      twin: { x: [0.5296, 0.8393, 1.33, 2.108, 3.341, 5.296], y: [0.8769, 0.9818, 0.9544, 0.8506, 0.875, 0.8714], e: [0.0329, 0.0424, 0.0423, 0.0642, 0.0784, 0.0999] },
+      fof: { x: [0.3341, 0.5296, 0.8393, 1.33, 2.108, 3.341, 5.296, 8.393], y: [0.4672, 0.5478, 0.6278, 0.7051, 0.7871, 0.819, 0.9404, 0.8973], e: [0.0087, 0.0126, 0.0172, 0.0234, 0.0322, 0.0413, 0.0592, 0.0717] }
+    }
+  };
+
+  function drawWhisk() {
+    var el = $('whisk'), W = Math.max(260, el.clientWidth || el.parentNode.clientWidth - 32), rowH = 30, top = 8;
+    var H = top + rowH * 3 + 26, L = 64, R = 14, lo = 0.78, hi = 1.26;
+    var X = function (v) { return L + (v - lo) / (hi - lo) * (W - L - R); };
+    var s = '';
+    [0.8, 0.9, 1.0, 1.1, 1.2].forEach(function (t) {
+      var one = t === 1;
+      s += '<line x1="' + X(t) + '" x2="' + X(t) + '" y1="' + top + '" y2="' + (top + rowH * 3) + '" stroke="' + (one ? '#a9b2c6' : '#1c2333') + '" stroke-width="1"' + (one ? ' stroke-dasharray="2 3"' : '') + '/>';
+      s += '<text x="' + X(t) + '" y="' + (H - 6) + '" text-anchor="middle"' + (one ? ' class="lbl"' : '') + '>' + t.toFixed(1) + '</text>';
+    });
+    DATA.whisk.forEach(function (r, i) {
+      var y = top + rowH * (i + 0.5), col = r.ctl ? '#6f7a92' : '#ffae57';
+      s += '<text x="0" y="' + (y + 4) + '" class="lbl">' + r.label + '</text>';
+      if (!r.ctl) s += '<line x1="' + (X(r.raw[0]) - 8) + '" x2="' + (X(r.rec[0]) + 9) + '" y1="' + y + '" y2="' + y + '" stroke="' + col + '" stroke-opacity="0.35" stroke-width="1"/>';
+      [['raw', -0], ['rec', 0]].forEach(function (k) {
+        var v = r[k[0]], yy = r.ctl ? y + (k[0] === 'raw' ? -5 : 5) : y;
+        s += '<line x1="' + X(v[0] - v[1]) + '" x2="' + X(v[0] + v[1]) + '" y1="' + yy + '" y2="' + yy + '" stroke="' + col + '" stroke-width="1.5"/>';
+        s += '<circle cx="' + X(v[0]) + '" cy="' + yy + '" r="' + (r.ctl ? 3.5 : 5) + '" fill="' + (k[0] === 'raw' ? col : '#0a0e17') + '" stroke="' + col + '" stroke-width="1.5"/>';
+      });
+    });
+    el.setAttribute('viewBox', '0 0 ' + W + ' ' + H); el.setAttribute('width', W); el.setAttribute('height', H);
+    el.innerHTML = s;
+  }
+
+  function drawCurves() {
+    var el = $('curves'), W = Math.max(280, el.parentNode.clientWidth), H = Math.round(clamp(W * 0.62, 250, 430));
+    var L = 38, R = 14, T = 12, B = 40, x0 = Math.log(0.28), x1 = Math.log(10), y0 = 0.4, y1 = 1.5;
+    var X = function (v) { return L + (Math.log(v) - x0) / (x1 - x0) * (W - L - R); };
+    var Y = function (v) { return T + (y1 - v) / (y1 - y0) * (H - T - B); };
+    var s = '<rect x="' + X(1.06) + '" y="' + T + '" width="' + (X(6.67) - X(1.06)) + '" height="' + (H - T - B) + '" fill="#ffae57" fill-opacity="0.07"/>';
+    s += '<text x="' + (X(1.06) + 6) + '" y="' + (T + 14) + '" fill="#c96a1d" style="fill:#c98a4a">the “excess” window</text>';
+    [0.4, 0.6, 0.8, 1.0, 1.2, 1.4].forEach(function (t) {
+      var one = Math.abs(t - 1) < 1e-6;
+      s += '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + Y(t) + '" y2="' + Y(t) + '" stroke="' + (one ? '#a9b2c6' : '#1c2333') + '"' + (one ? ' stroke-dasharray="2 4"' : '') + '/>';
+      s += '<text x="' + (L - 8) + '" y="' + (Y(t) + 4) + '" text-anchor="end"' + (one ? ' class="lbl"' : '') + '>' + t.toFixed(1) + '</text>';
+    });
+    [0.3, 1, 3, 10].forEach(function (t) {
+      s += '<line x1="' + X(t) + '" x2="' + X(t) + '" y1="' + (H - B) + '" y2="' + (H - B + 5) + '" stroke="#6f7a92"/>';
+      s += '<text x="' + X(t) + '" y="' + (H - B + 18) + '" text-anchor="middle">' + t + '</text>';
+    });
+    s += '<text x="' + (W - R) + '" y="' + (H - 4) + '" text-anchor="end" class="lbl">mass ÷ half-mode mass (M / M_hm)</text>';
+    s += '<text x="' + (L + 6) + '" y="' + (Y(1) - 6) + '">no suppression</text>';
+    function series(d, col, kind) {
+      var o = '', path = '';
+      d.x.forEach(function (x, i) {
+        if (x < 0.29 || x > 9.9) return;
+        var px = X(x), py = Y(clamp(d.y[i], y0, y1));
+        path += (path ? 'L' : 'M') + px.toFixed(1) + ' ' + py.toFixed(1);
+        o += '<line x1="' + px + '" x2="' + px + '" y1="' + Y(clamp(d.y[i] + d.e[i], y0, y1)) + '" y2="' + Y(clamp(d.y[i] - d.e[i], y0, y1)) + '" stroke="' + col + '" stroke-opacity="0.55"/>';
+        if (kind === 'sq') o += '<rect x="' + (px - 3.5) + '" y="' + (py - 3.5) + '" width="7" height="7" fill="' + col + '"/>';
+        else o += '<circle cx="' + px + '" cy="' + py + '" r="4" fill="' + (kind === 'open' ? '#04060b' : col) + '" stroke="' + col + '" stroke-width="1.5"/>';
+      });
+      return '<path d="' + path + '" fill="none" stroke="' + col + '" stroke-width="' + (kind === 'open' ? 1.3 : 2) + '"' + (kind === 'open' ? ' stroke-dasharray="3 4"' : '') + ' stroke-linejoin="round"/>' + o;
+    }
+    var c = DATA.curves;
+    s += series(c.fof, '#9cc4ff', 'sq') + series(c.twin, '#ffae57', 'open') + series(c.own, '#ffae57', 'dot');
+    el.setAttribute('viewBox', '0 0 ' + W + ' ' + H); el.setAttribute('width', W); el.setAttribute('height', H);
+    el.innerHTML = s;
+  }
+  function drawCharts() { try { drawWhisk(); drawCurves(); } catch (e) { /* charts are progressive */ } }
+  drawCharts();
+
+  // Step emphasis for the illusion figure.
+  (function () {
+    if (!('IntersectionObserver' in window)) return;
+    var fig = $('illFig'), items = [].slice.call(document.querySelectorAll('#steps li'));
+    $('illGrid').classList.add('has-steps');
+    var io = new IntersectionObserver(function (es) {
+      es.forEach(function (e) {
+        if (e.isIntersecting) {
+          items.forEach(function (li) { li.classList.toggle('on', li === e.target); });
+          fig.setAttribute('data-step', e.target.getAttribute('data-step'));
+        }
+      });
+    }, { rootMargin: '-42% 0px -42% 0px' });
+    items.forEach(function (li) { io.observe(li); });
+    items[0].classList.add('on'); fig.setAttribute('data-step', '1');
+  })();
+
+  /* ================= the sky ================= */
+
+  var stage = $('stage'), canvas = $('sky'), note = $('skyNote');
+  var elA = $('epochA'), elX = $('epochX'), scrub = $('scrub'), playBtn = $('playBtn');
+  var mixEl = $('mix'), segCold = $('segCold'), segWarm = $('segWarm'), cwState = $('cwState');
+  var secs = { hero: $('hero'), setup: $('setup'), cw: $('coldwarm'), ill: $('illusion'), next: $('next') };
+
+  var S = {
+    ready: false, still: false, F: 16, aVals: null,
+    play: !RM, head: 0, hold: 0, fade: 1,          // epoch playhead in frame units
+    mix: 0, mixTarget: 0, mixUser: 0, lastP: -1,    // cold→warm
+    zoom: 1, gain: 1, focus: [0, 0],        // camera
+    t: 0, last: 0, raf: 0, seg: -1, warmLabel: 'Warm dark matter', warmSub: 'Ripples below the half-mode scale are erased. Haloes lighter than the half-mode mass, M_hm, never form.'
+  };
+  var coldSub = 'Ripples on every scale survive, so haloes form at every size.';
+
+  // ----- still-image fallback -----
+  var stillCold = $('stillCold'), stillWarm = $('stillWarm');
+  [stillCold, stillWarm].forEach(function (im) {
+    var bad = function () { im.hidden = true; };
+    im.addEventListener('error', bad);
+    if (im.complete && im.naturalWidth === 0) bad();
+  });
+  function useStill(msg) {
+    S.still = true; stage.classList.add('is-still'); stage.classList.remove('is-live');
+    scrub.disabled = true; playBtn.disabled = true; playBtn.style.opacity = 0.35;
+    note.textContent = msg;
+    elA.textContent = 'a = 1.00'; elX.textContent = 'the final frame';
+  }
+
+  // ----- cold / warm control (works for canvas and still image) -----
+  function setMixUI(m) {
+    var warm = m > 0.5;
+    if (document.activeElement !== mixEl) mixEl.value = Math.round(m * 100);
+    if (segWarm.getAttribute('aria-pressed') !== String(warm)) {
+      segWarm.setAttribute('aria-pressed', String(warm)); segCold.setAttribute('aria-pressed', String(!warm));
+      cwState.firstChild.nodeValue = warm ? S.warmLabel : 'Cold dark matter';
+      $('cwSub').innerHTML = (warm ? S.warmSub : coldSub).replace(/M_hm/g, 'M<sub>hm</sub>');
+      cwState.style.color = warm ? 'var(--warm)' : '';
+    }
+    if (S.still) stillWarm.style.opacity = smooth(m);
+  }
+  function userMix(v) { S.mixUser = v; S.userHold = true; S.holdP = S.lastP; kick(); if (S.still || RM) { S.mix = v; setMixUI(v); } }
+  mixEl.addEventListener('input', function () { userMix(mixEl.value / 100); });
+  segCold.addEventListener('click', function () { userMix(0); });
+  segWarm.addEventListener('click', function () { userMix(1); });
+
+  // ----- epoch controls -----
+  function setPlay(on) {
+    S.play = on; playBtn.setAttribute('aria-pressed', String(!on));
+    playBtn.setAttribute('aria-label', on ? 'Pause the animation' : 'Play the animation');
+    if (on && S.head >= S.F - 1.001) { S.head = 0; }
+    S.hold = 0; kick();
+  }
+  playBtn.addEventListener('click', function () { setPlay(!S.play); });
+  scrub.addEventListener('input', function () { S.play = false; setPlay(false); S.head = scrub.value / 1000 * (S.F - 1); S.fade = 1; kick(); });
+
+  function epochText() {
+    if (!S.aVals) return;
+    var i = Math.min(S.F - 2, Math.floor(S.head)), f = S.head - i;
+    var a = S.aVals[i] * Math.pow(S.aVals[i + 1] / S.aVals[i], f);
+    var ta = 'a = ' + a.toFixed(2);
+    if (elA.textContent !== ta) {
+      elA.textContent = ta;
+      elX.textContent = a > 0.995 ? 'the final frame' : (1 / a).toFixed(1) + '× smaller than at a = 1';
+    }
+    if (document.activeElement !== scrub) scrub.value = Math.round(S.head / (S.F - 1) * 1000);
+  }
+
+  // ----- data -----
+  function parseUniverse(buf) {
+    var dv = new DataView(buf), magic = '';
+    for (var i = 0; i < 8; i++) magic += String.fromCharCode(dv.getUint8(i));
+    if (magic !== 'UNIV0001') throw new Error('bad magic');
+    var N = dv.getUint32(8, true), F = dv.getUint32(12, true), off = 16, a = [];
+    for (i = 0; i < F; i++, off += 4) a.push(dv.getFloat32(off, true));
+    var side = dv.getFloat32(off, true); off += 12;
+    if (buf.byteLength < off + F * N * 4 + N) throw new Error('short file');
+    var pos = off % 2 === 0 ? new Int16Array(buf, off, F * N * 2) : new Int16Array(buf.slice(off, off + F * N * 4));
+    return { N: N, F: F, a: a, side: side, pos: pos, rank: new Uint8Array(buf, off + F * N * 4, N) };
+  }
+  // Raw .bin where the host serves it (GitHub Pages); base64 .bin.txt where it doesn't (claude.ai artifacts).
+  function fetchRaw(name) {
+    return fetch(BASE + name).then(function (r) { if (!r.ok) throw new Error(name + ' ' + r.status); return r.arrayBuffer(); });
+  }
+  function fetchB64(name) {
+    return fetch(BASE + name + '.txt').then(function (r) { if (!r.ok) throw new Error(name + '.txt ' + r.status); return r.text(); }).then(function (s) {
+      var bin = atob(s.trim()), out = new Uint8Array(bin.length);
+      for (var i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+      return out.buffer;
+    });
+  }
+  function fetchBin(name) {
+    return fetchRaw(name).catch(function () { return fetchB64(name); }).then(parseUniverse);
+  }
+
+  var VERT = [
+    'attribute vec2 c0; attribute vec2 c1; attribute vec2 c2; attribute vec2 c3;',
+    'attribute vec2 w0; attribute vec2 w1; attribute vec2 w2; attribute vec2 w3;',
+    'attribute float seed; attribute float rw;',
+    'uniform float uT; uniform float uMix; uniform float uPx; uniform float uZ; uniform float uGain; uniform float uDist;',
+    'varying vec3 vCol; varying float vA;',
+    // A coordinate of exactly +-1 (int16 +-32767) marks a particle outside the frame at that epoch.
+    'float inside(vec2 p) { return step(max(abs(p.x), abs(p.y)), 0.99995); }',
+    'vec2 cr(vec2 p0, vec2 p1, vec2 p2, vec2 p3, float t) {',
+    '  if (inside(p0) * inside(p3) < 0.5) return mix(p1, p2, t);', // no spline through an off-frame neighbour
+    '  float t2 = t * t, t3 = t2 * t;',
+    '  return 0.5 * ((2.0 * p1) + (p2 - p0) * t + (2.0 * p0 - 5.0 * p1 + 4.0 * p2 - p3) * t2 + (3.0 * p1 - p0 - 3.0 * p2 + p3) * t3);',
+    '}',
+    'vec3 ramp(vec3 a, vec3 b, vec3 c, float r) { return r < 0.55 ? mix(a, b, r / 0.55) : mix(b, c, (r - 0.55) / 0.45); }',
+    'void main() {',
+    '  float r = position.x;', // the "position" attribute carries the cold run's density rank (0..1); rw is the warm run's
+    '  vec2 pc = cr(c0, c1, c2, c3, uT) * 1.2;',
+    '  vec2 pw = cr(w0, w1, w2, w3, uT) * 1.2;',
+    '  float m = smoothstep(0.0, 1.0, clamp(uMix * 1.3 - seed * 0.3, 0.0, 1.0));',
+    '  vec2 p = mix(pc, pw, m);',
+    '  float z = ((r - 0.5) * 0.45 + (seed - 0.5) * 0.9) * uZ;',
+    '  vec4 mv = modelViewMatrix * vec4(p, z, 1.0);',
+    '  gl_Position = projectionMatrix * mv;',
+    '  r = mix(r, rw, m);',
+    '  float sz = mix(1.5, 1.05, r);',
+    '  gl_PointSize = clamp(uPx * sz * uDist / -mv.z, 1.0, 64.0);',
+    '  vec3 cold = ramp(vec3(0.20, 0.24, 0.72), vec3(0.26, 0.52, 1.0), vec3(0.86, 0.93, 1.0), r);',
+    '  vec3 warm = ramp(vec3(0.62, 0.16, 0.10), vec3(1.0, 0.50, 0.16), vec3(1.0, 0.90, 0.74), r);',
+    '  vCol = mix(cold, warm, uMix);',
+    // visible only while both bracketing frames are in the frame; fade in or out over the neighbouring segment
+    '  float ac = inside(c1) * inside(c2) * mix(uT, 1.0, inside(c0)) * mix(1.0 - uT, 1.0, inside(c3));',
+    '  float aw = inside(w1) * inside(w2) * mix(uT, 1.0, inside(w0)) * mix(1.0 - uT, 1.0, inside(w3));',
+    '  float edge = 1.0 - smoothstep(1.08, 1.2, max(abs(p.x), abs(p.y)));',
+    '  vA = (0.10 + 0.6 * pow(1.0 - r, 1.7)) * uGain * mix(ac, aw, m) * edge;',
+    '  if (vA < 0.001) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);',
+    '}'
+  ].join('\n');
+  var FRAG = [
+    'varying vec3 vCol; varying float vA;',
+    'void main() {',
+    '  vec2 q = gl_PointCoord - 0.5; float d2 = dot(q, q) * 4.0;',
+    '  if (d2 > 1.0) discard;',
+    '  float g = 0.8 * exp(-d2 * 7.0) + 0.2 * (1.0 - d2) * (1.0 - d2);', // bright core plus a soft halo
+    '  gl_FragColor = vec4(vCol * g * vA, 1.0);',
+    '}'
+  ].join('\n');
+
+  var renderer, scene, camera, geom, mat, CA = [], WA = [], TAN = Math.tan(14 * Math.PI / 180);
+
+  function initGL(C, W) {
+    renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: false, alpha: false, powerPreference: 'high-performance' });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setClearColor(0x04060b, 1);
+    scene = new THREE.Scene();
+    camera = new THREE.PerspectiveCamera(28, 1, 0.01, 100);
+    var N = C.N, F = C.F, i;
+    S.F = F; S.aVals = C.a;
+    for (i = 0; i < F; i++) {
+      CA.push(new THREE.BufferAttribute(C.pos.subarray(i * N * 2, (i + 1) * N * 2), 2, true));
+      WA.push(new THREE.BufferAttribute(W.pos.subarray(i * N * 2, (i + 1) * N * 2), 2, true));
+    }
+    var seed = new Uint8Array(N);
+    for (i = 0; i < N; i++) seed[i] = (Math.imul(i + 1, 2654435761) >>> 24);
+    geom = new THREE.BufferGeometry();
+    geom.setAttribute('position', new THREE.BufferAttribute(C.rank, 1, true));
+    geom.setAttribute('seed', new THREE.BufferAttribute(seed, 1, true));
+    geom.setAttribute('rw', new THREE.BufferAttribute(W.rank, 1, true));
+    mat = new THREE.ShaderMaterial({
+      vertexShader: VERT, fragmentShader: FRAG, transparent: true, depthTest: false, depthWrite: false,
+      blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor,
+      uniforms: { uT: { value: 0 }, uMix: { value: 0 }, uPx: { value: 4 }, uZ: { value: 0.1 }, uGain: { value: 1 }, uDist: { value: 1 } }
+    });
+    var pts = new THREE.Points(geom, mat); pts.frustumCulled = false; scene.add(pts);
+    resize(true);
+  }
+  function setSegment(i) {
+    if (i === S.seg) return; S.seg = i;
+    var F = S.F, k = function (j) { return clamp(j, 0, F - 1); };
+    geom.setAttribute('c0', CA[k(i - 1)]); geom.setAttribute('c1', CA[k(i)]); geom.setAttribute('c2', CA[k(i + 1)]); geom.setAttribute('c3', CA[k(i + 2)]);
+    geom.setAttribute('w0', WA[k(i - 1)]); geom.setAttribute('w1', WA[k(i)]); geom.setAttribute('w2', WA[k(i + 1)]); geom.setAttribute('w3', WA[k(i + 2)]);
+  }
+  var vw = 0, vh = 0;
+  function resize(force) {
+    var w = stage.clientWidth, h = stage.clientHeight;
+    if (!force && w === vw && Math.abs(h - vh) < 120) return;
+    vw = w; vh = h;
+    if (renderer) { renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); }
+    drawCharts(); kick();
+  }
+  window.addEventListener('resize', function () { resize(false); });
+
+  // Fraction of the viewport a section covers.
+  function cover(el) {
+    var r = el.getBoundingClientRect(), H = window.innerHeight;
+    return clamp((Math.min(r.bottom, H) - Math.max(r.top, 0)) / H, 0, 1);
+  }
+  function stageVisible() {
+    return cover(secs.hero) + cover(secs.setup) + cover(secs.cw) + cover(secs.ill) + cover(secs.next) > 0.02;
+  }
+
+  function tick(now) {
+    S.raf = 0;
+    var dt = S.last ? Math.min(0.05, (now - S.last) / 1000) : 0.016; S.last = now;
+    var ease = function (cur, tgt, rate) { return RM ? tgt : cur + (tgt - cur) * (1 - Math.exp(-rate * dt)); };
+    var wH = cover(secs.hero), wS = cover(secs.setup), wC = cover(secs.cw), wI = cover(secs.ill), wN = cover(secs.next);
+    var sum = wH + wS + wC + wI + wN;
+    var F = S.F;
+
+    // epoch playhead: loops in the hero, settles on the final frame elsewhere
+    if (wH > 0.35) {
+      if (S.play && !RM) {
+        if (S.head < F - 1) { S.head = Math.min(F - 1, S.head + dt * (F - 1) / 20); S.fade = Math.min(1, S.fade + dt * 1.5); }
+        else {
+          S.hold += dt;
+          if (S.hold > 6) { S.fade -= dt * 1.4; if (S.fade <= 0) { S.fade = 0; S.head = 0; S.hold = 0; } }
+        }
+      } else S.fade = Math.min(1, S.fade + dt * 2);
+    } else {
+      S.head = RM ? F - 1 : Math.min(F - 1, S.head + dt * Math.max(1.5, (F - 1 - S.head) * 2.2));
+      S.fade = Math.min(1, S.fade + dt * 2); S.hold = 0;
+    }
+    epochText();
+
+    // cold→warm: scroll through the pinned chapter, or the slider
+    var r = secs.cw.getBoundingClientRect(), span = r.height - window.innerHeight;
+    var p = span > 40 ? clamp(-r.top / span, 0, 1) : -1;
+    if (S.userHold && p >= 0 && Math.abs(p - S.holdP) > 0.06) S.userHold = false;
+    if (S.userHold || p < 0) S.mixTarget = S.mixUser;
+    else { S.mixTarget = smooth((p - 0.18) / 0.6); S.mixUser = S.mixTarget; }
+    S.lastP = p;
+    var mt = (wH > 0.5 || (wN > 0.3 && wI < 0.2)) ? 0 : S.mixTarget;
+    S.mix = ease(S.mix, mt, 5);
+    if (Math.abs(S.mix - mt) < 0.002) S.mix = mt;
+    setMixUI(wC > 0.05 ? (S.userHold ? S.mixUser : S.mix) : S.mixTarget);
+
+    // camera framing
+    var zT = sum > 0 ? (wH * 1 + wS * 1.12 + wC * 1.45 + wI * 2.3 + wN * 1.05) / sum : 1;
+    var gT = Math.max(wH, wS * 0.5, wC, wI * 0.3, wN * 0.6);
+    S.zoom = ease(S.zoom, zT, 2.2); S.gain = ease(S.gain, gT, 4);
+
+    var seg = Math.min(F - 2, Math.floor(S.head)), f = S.head - seg;
+    setSegment(seg);
+    var asp = vw / vh, VIEW = 1.0;
+    // cover the screen with the +-1 window: full width on wide screens, full height on tall ones
+    var half = (asp >= 1 ? VIEW / asp : VIEW) / 1.06;
+    var foc = clamp((wI - 0.15) / 0.6, 0, 1) * clamp(S.zoom - 1, 0, 1);
+    var cx = S.focus[0] * foc, cy = S.focus[1] * foc;
+    half /= S.zoom;
+    var dist = half / TAN;
+    S.t += dt;
+    var dx = RM ? 0 : Math.sin(S.t * 0.13) * 0.11 * dist * TAN, dy = RM ? 0 : Math.cos(S.t * 0.09) * 0.07 * dist * TAN;
+    camera.position.set(cx + dx, cy + dy, dist);
+    camera.lookAt(cx + dx * 0.25, cy + dy * 0.25, 0);
+    var u = mat.uniforms;
+    u.uT.value = f; u.uMix.value = S.mix; u.uDist.value = dist;
+    u.uZ.value = half * 0.16 * S.zoom;
+    u.uPx.value = renderer.getPixelRatio() * clamp(Math.min(vw, vh * 1.4) / 210, 2.6, 6.5) * Math.sqrt(S.zoom);
+    var early = 1 - S.head / (F - 1);
+    u.uGain.value = S.gain * S.fade * (1 + 1.8 * early * early);
+    renderer.render(scene, camera);
+
+    if (!document.hidden && stageVisible() && !RM) S.raf = requestAnimationFrame(tick);
+    else S.last = 0;
+  }
+  function kick() {
+    if (S.still) return;
+    if (!S.ready || S.raf || document.hidden) return;
+    S.raf = requestAnimationFrame(tick);
+  }
+  window.addEventListener('scroll', function () {
+    if (S.still) { // still image: scroll drives the cross-fade directly
+      var r = secs.cw.getBoundingClientRect(), span = r.height - window.innerHeight;
+      if (span > 40 && !S.userHold) { S.mix = smooth((clamp(-r.top / span, 0, 1) - 0.18) / 0.6); setMixUI(S.mix); }
+      return;
+    }
+    kick();
+  }, { passive: true });
+  document.addEventListener('visibilitychange', kick);
+
+  // ----- boot -----
+  function hasGL() {
+    try { var c = document.createElement('canvas'); return !!(window.WebGLRenderingContext && (c.getContext('webgl2') || c.getContext('webgl'))); } catch (e) { return false; }
+  }
+  function boot() {
+    if (typeof THREE === 'undefined' || !hasGL()) { useStill('Still image of the final frame. The live view needs WebGL.'); return; }
+    Promise.all([fetchBin('universe_cdm.bin'), fetchBin('universe_wdm.bin').catch(function () { return null; })]).then(function (us) {
+      var C = us[0], W = us[1];
+      if (!W || W.N !== C.N || W.F !== C.F) { W = C; mixEl.disabled = true; segWarm.disabled = true; }
+      initGL(C, W);
+      S.ready = true; S.head = RM ? S.F - 1 : 0;
+      scrub.disabled = false; stage.classList.add('is-live');
+      note.textContent = 'Live: ' + C.N.toLocaleString('en-US') + ' of the 37.7 million simulated particles. Matter streams in from outside the frame as the region collapses.';
+      if (RM) { setPlay(false); playBtn.disabled = true; playBtn.style.opacity = 0.35; }
+      canvas.addEventListener('webglcontextlost', function (e) { e.preventDefault(); S.ready = false; useStill('Still image of the final frame. The graphics context was lost.'); });
+      kick();
+    }).catch(function () {
+      useStill('Still image of the final frame. The particle data could not be loaded.');
+    });
+    fetch(BASE + 'universe_meta.json').then(function (r) { return r.ok ? r.json() : null; }).then(applyMeta).catch(function () {});
+    fetch(BASE + 'curves.json').then(function (r) { return r.ok ? r.json() : null; }).then(applyCurves).catch(function () {});
+    fetch(BASE + 'twin.json').then(function (r) { return r.ok ? r.json() : null; }).then(applyTwin).catch(function () {});
+  }
+  function applyMeta(m) {
+    if (!m) return;
+    var w = (m.models || []).filter(function (x) { return x.key === 'wdm'; })[0];
+    if (w && w.M_hm) {
+      S.warmSub = 'M_hm = ' + w.M_hm.toLocaleString('en-US') + ' particle masses, the warmest of our three models. Ripples below the half-mode scale are erased, and haloes lighter than M_hm rarely form.';
+      segWarm.setAttribute('aria-pressed', 'x'); setMixUI(S.mix);
+    }
+    if (m.window && m.window.side_box_units && m.window.box) {
+      $('prov').textContent = 'Particles: a 1-in-' + Math.pow((m.selection && m.selection.stride) || 6, 2) + ' subsample of the seed-1 runs, in a window ' + m.window.side_box_units + ' of ' + m.window.box + ' box units wide.';
+    }
+  }
+  function applyCurves(c) {
+    var f = c && c.curves && c.curves.suppression_mhm300; if (!f || !f.series) return;
+    var pick = function (re) {
+      var s = f.series.filter(function (x) { return re.test(x.label) && x.yerr && x.x.length === x.y.length; })[0];
+      return s ? { x: s.x, y: s.y, e: s.yerr } : null;
+    };
+    var own = pick(/^SUBFIND.*seed 1/), twin = pick(/partner.*seed 1/), fof = pick(/^FoF.*seed 1/);
+    if (own && twin && fof) { DATA.curves = { own: own, twin: twin, fof: fof }; drawCharts(); }
+  }
+  function applyTwin(t) {
+    if (!t) return;
+    var s = t.summary || {}, raw = s.excess_window_ratio_raw, rec = s.excess_window_ratio_recounted;
+    if (raw && rec && raw.seed1 && rec.seed1 && raw.seed2 && rec.seed2) {
+      DATA.whisk[0].raw = [raw.seed1.value, raw.seed1.err]; DATA.whisk[0].rec = [rec.seed1.value, rec.seed1.err];
+      DATA.whisk[1].raw = [raw.seed2.value, raw.seed2.err]; DATA.whisk[1].rec = [rec.seed2.value, rec.seed2.err];
+      drawCharts();
+    }
+    var p = (t.pairs || []).filter(function (x) { return x.key === 'median'; })[0];
+    if (p && p.cdm_m_peak && p.wdm_m_peak) {
+      $('twinCap').innerHTML = 'Schematic of one matched object. A real pair at the seed-1 median, from the M<sub>hm</sub> = 300 run: peak bound mass <b style="color:var(--cold);font-weight:500">' + Math.round(p.cdm_m_peak) + '</b> particle masses in the cold universe and <b style="color:var(--warm);font-weight:500">' + Math.round(p.wdm_m_peak) + '</b> in the warm one, a ratio of ' + p.ratio.toFixed(3) + '. The finder gives each particle to one owner, so the cold twin loses the mass of its own small subhaloes. The warm twin never formed them.';
+      var xy = p.cdm_pos_a1 && p.cdm_pos_a1.window_xy;
+      if (xy && Math.abs(xy[0]) < 0.9 && Math.abs(xy[1]) < 0.9) S.focus = [xy[0], xy[1]];
+    }
+  }
+  boot();
+})();
+</script>

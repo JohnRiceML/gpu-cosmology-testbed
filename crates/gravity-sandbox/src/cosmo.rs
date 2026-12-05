@@ -353,7 +353,7 @@ impl PpParams {
     }
 }
 
-/// Per-step maxima read back from the GPU (one or two frames late).
+/// Per-step maxima read back from the GPU synchronously after each step (`a` = that step's a).
 #[derive(Clone, Copy, Debug, Default)]
 pub struct StepStats {
     pub a: f64,
@@ -417,8 +417,11 @@ pub struct Cosmo {
     measure_recorded: Option<usize>,
     snap: Option<SnapActive>,
     particles: Option<wgpu::Buffer>,
-    stats_ring: crate::readback::ReadbackRing,
-    stats_a: f64,
+    /// 16-byte MAP_READ copy of `stats`, read back synchronously after every step's submit
+    stats_staging: wgpu::Buffer,
+    /// a of the step whose stats were copied into `stats_staging` in the last `encode`
+    stats_pending: Option<f64>,
+    /// maxima of the most recent step (always the step just executed; see `after_submit`)
     pub last_stats: Option<StepStats>,
     /// one reusable snapshot staging buffer (np * 16 bytes) and its busy flag (cleared by the
     /// writer thread once the file is written and the buffer unmapped)
@@ -584,8 +587,8 @@ impl Cosmo {
             measure_recorded: None,
             snap: None,
             particles: None,
-            stats_ring: crate::readback::ReadbackRing::new(device, "cosmo stats readback", 16, 4),
-            stats_a: 0.0,
+            stats_staging: buf(device, "cosmo stats readback", 16, U::MAP_READ | U::COPY_DST),
+            stats_pending: None,
             last_stats: None,
             snap_copy: None,
             snap_slots: (0..2)
@@ -937,10 +940,9 @@ impl Cosmo {
             self.snap_recorded = true;
         }
         self.encode_snapshot_chunks(enc);
-        if let Some(staging) = self.stats_ring.begin() {
-            enc.copy_buffer_to_buffer(&self.stats, 0, staging, 0, 16);
-            self.stats_a = step.a;
-        }
+        // the maxima of THIS step, read back synchronously in `after_submit`
+        enc.copy_buffer_to_buffer(&self.stats, 0, &self.stats_staging, 0, 16);
+        self.stats_pending = Some(step.a);
     }
 
     /// Whether the last `encode` actually recorded the requested measurement/snapshot.
@@ -985,8 +987,15 @@ impl Cosmo {
         }
     }
 
-    /// Call after the submit containing `encode`: start the async maps.
-    pub fn after_submit(&mut self) {
+    /// Call after the submit containing `encode`: start the async maps, then read the step's
+    /// maxima synchronously.
+    ///
+    /// Determinism: the CFL step planned next uses exactly the A_max of the step just executed
+    /// (a fixed lag of one step), independent of CPU/GPU scheduling. The step already waits on
+    /// the device between PP chunks, so blocking on the 16-byte read costs ~nothing. Earlier
+    /// versions read a ring of async copies with `read_latest`, whose lag (1-3 steps) depended
+    /// on timing, so the dt sequence differed from run to run.
+    pub fn after_submit(&mut self, device: &wgpu::Device) {
         if let Some(i) = self.measure_recorded.take() {
             let s = &self.measure[i];
             s.state.store(MAPPING, Ordering::Release);
@@ -1004,19 +1013,35 @@ impl Cosmo {
                 });
             }
         }
-        self.snap_recorded = false;        self.stats_ring.after_submit();
+        self.snap_recorded = false;
+        if let Some(a) = self.stats_pending.take() {
+            let ok = Arc::new(AtomicU32::new(FREE));
+            let ok2 = ok.clone();
+            self.stats_staging.map_async(wgpu::MapMode::Read, .., move |r| {
+                ok2.store(if r.is_ok() { READY } else { FREE + 10 }, Ordering::Release);
+            });
+            let _ = device.poll(wgpu::PollType::wait_indefinitely());
+            let mut st = None;
+            if ok.load(Ordering::Acquire) == READY {
+                if let Ok(v) = self.stats_staging.slice(..).get_mapped_range() {
+                    let v: &[u32] = bytemuck::cast_slice(&v);
+                    st = Some(StepStats { a, g_max: f32::from_bits(v[0]) as f64, p_max: f32::from_bits(v[1]) as f64, over_cfl: v[2] as u64 });
+                }
+                self.stats_staging.unmap();
+            }
+            match st {
+                Some(s) => self.last_stats = Some(s),
+                None => {
+                    // a missing A_max would make the next step depend on stale data: fail the run
+                    log::error!("step statistics readback failed at a = {a:.6}");
+                    self.readback_failed = true;
+                }
+            }
+        }
     }
 
-    /// Hand finished readbacks to the writer thread and update `last_stats`.
+    /// Hand finished readbacks to the writer thread.
     pub fn poll(&mut self, writer: &RunWriter) {
-        let mut st = None;
-        self.stats_ring.read_latest(|b| {
-            let v: &[u32] = bytemuck::cast_slice(b);
-            st = Some((f32::from_bits(v[0]) as f64, f32::from_bits(v[1]) as f64, v[2] as u64));
-        });
-        if let Some((g, p, c)) = st {
-            self.last_stats = Some(StepStats { a: self.stats_a, g_max: g, p_max: p, over_cfl: c });
-        }
         let n2 = (self.n as usize) * (self.n as usize);
         let mut ready: Vec<usize> = (0..self.measure.len())
             .filter(|&i| self.measure[i].state.load(Ordering::Acquire) == READY)
@@ -1664,6 +1689,81 @@ mod tests {
         let rms = (num / den).sqrt();
         eprintln!("random set (300 particles): rms relative error {:.3}%, worst particle {:.3}%", rms * 100.0, worst_rel * 100.0);
         assert!(rms < 0.01, "random-set rms error {rms}");
+    }
+
+    /// CPU mirror of `cic_units` in cosmo.wgsl (same f32 operations, same tie-breaking).
+    fn cic_units(fx: f32, fy: f32, units: u32) -> [u32; 4] {
+        let s = units as f32;
+        let x = [(1.0 - fx) * (1.0 - fy) * s, fx * (1.0 - fy) * s, (1.0 - fx) * fy * s, fx * fy * s];
+        let fl = x.map(f32::floor);
+        let r = [x[0] - fl[0], x[1] - fl[1], x[2] - fl[2], x[3] - fl[3]];
+        let w = fl.map(|v| v as u32);
+        let d = units as i32 - (w[0] + w[1] + w[2] + w[3]) as i32;
+        let mut out = w;
+        for i in 0..4 {
+            let rank = (0..4).filter(|&j| j != i && (r[j] > r[i] || (r[j] == r[i] && j < i))).count() as i32;
+            if rank < d {
+                out[i] += 1;
+            }
+        }
+        out
+    }
+
+    /// Deposit quantisation: every particle deposits exactly `units`, each weight within 3/4
+    /// unit of the exact CIC weight (the L-infinity optimum for 4 integers with a fixed sum: at
+    /// f = (0.5, 0.5) the exact weights are units/4 each, so for units = 79 no integer split can
+    /// do better than 0.75; a 0.5-unit bound is impossible together with an exact sum).
+    #[test]
+    fn cic_units_exact_sum() {
+        let mut s: u64 = 0x9E37_79B9_7F4A_7C15;
+        let mut rnd = || {
+            s ^= s << 13;
+            s ^= s >> 7;
+            s ^= s << 17;
+            (s >> 40) as f32 / (1u64 << 24) as f32
+        };
+        // units of the production lattices (6144^2, 3072^2) and the clamp limits
+        for units in [79u32, 317, 16, 65_536] {
+            let (mut max_err, mut n_over_half, mut sq_new, mut sq_old, mut n) = (0f64, 0u64, 0f64, 0f64, 0u64);
+            // f32 rounding of the products (3 ulp of `units`)
+            let tol = 3.0 * units as f64 * f32::EPSILON as f64;
+            let mut fs: Vec<(f32, f32)> = (0..400_000).map(|_| (rnd(), rnd())).collect();
+            for e in [0.0f32, 0.5, 0.25, 0.75, 1.0 - f32::EPSILON, 1.0, f32::MIN_POSITIVE] {
+                for e2 in [0.0f32, 0.5, 0.25, 1.0 - f32::EPSILON, 1.0] {
+                    fs.push((e, e2));
+                }
+            }
+            for (fx, fy) in fs {
+                let w = cic_units(fx, fy, units);
+                let sum: u64 = w.iter().map(|&v| v as u64).sum();
+                assert_eq!(sum, units as u64, "f = ({fx}, {fy}): weights {w:?} sum {sum} != {units}");
+                let (fx64, fy64, u) = (fx as f64, fy as f64, units as f64);
+                let exact = [(1.0 - fx64) * (1.0 - fy64) * u, fx64 * (1.0 - fy64) * u, (1.0 - fx64) * fy64 * u, fx64 * fy64 * u];
+                let mut pm = 0.0f64;
+                for k in 0..4 {
+                    let err = (w[k] as f64 - exact[k]).abs();
+                    pm = pm.max(err);
+                }
+                max_err = max_err.max(pm);
+                n_over_half += (pm > 0.5 + tol) as u64;
+                // old scheme: four independently rounded weights
+                let old: f64 = exact.iter().map(|x| (*x as f32).round() as f64).sum();
+                sq_old += ((old - u) / u).powi(2);
+                sq_new += ((sum as f64 - u) / u).powi(2);
+                n += 1;
+            }
+            eprintln!(
+                "units {units}: max |w - w_exact| = {max_err:.4} unit ({:.3}% of particles > 0.5 unit); rms per-particle mass error new {:.2e}, old (4 x round) {:.3}%",
+                100.0 * n_over_half as f64 / n as f64,
+                (sq_new / n as f64).sqrt(),
+                100.0 * (sq_old / n as f64).sqrt()
+            );
+            assert!(max_err <= 0.75 + tol, "units {units}: max weight error {max_err}");
+            assert_eq!(sq_new, 0.0);
+        }
+        // the case that rules out a 0.5-unit bound: exact weights 19.75 each
+        let w = cic_units(0.5, 0.5, 79);
+        assert_eq!(w, [20, 20, 20, 19]);
     }
 
     #[test]

@@ -1,0 +1,157 @@
+{
+ "readme": "Matched subhalo pairs illustrating 'same object, heavier in WDM'. Masses are peak bound masses (SUBFIND M_peak) in particle masses. Pairs come from the seed-1 object matching (review/excess/match_seed1_pairs.csv, WDM -> CDM, counted satellites of the top-30 groups, matched through the 20 most-bound particle IDs). IMPORTANT: the matching uses the M_hm = 300 model (wdm_khm0.99) of the re-run exp-corrected (same initial conditions), not the M_hm = 3000 model shown in the particle animation. Positions are a = 1 branch positions in box units (box = 2000) from that re-run; window_xy is the same position in the animation's [-1, 1] window coordinates (|value| > 1 means outside the window). The 'summary' block holds the site's headline numbers, verified against review/excess/combine.txt and match_seed*.txt.",
+ "pairs": [
+  {
+   "key": "median",
+   "note": "ratio equal to the seed-1 median; in the CDM-host-0 group (the animated region); ID match with only 2 shared tracer particles (the minimum)",
+   "wdm_model": "wdm_khm0.99 (M_hm = 300 particle masses)",
+   "host_group_wdm": 0,
+   "wdm_branch_id": 1500000166,
+   "cdm_branch_id": 1500000051,
+   "match_method": "ids",
+   "n_shared_tracers": 2,
+   "cdm_m_peak": 652.0,
+   "wdm_m_peak": 694.0,
+   "ratio": 1.0644,
+   "cdm_m_a1": 481.0,
+   "wdm_m_a1": 174.0,
+   "cdm_pos_a1": {
+    "x": 1636.7,
+    "y": 829.5479,
+    "window_xy": [
+     0.0371,
+     -0.0083
+    ]
+   },
+   "wdm_pos_a1": {
+    "x": 1636.7345,
+    "y": 829.7819,
+    "window_xy": [
+     0.0373,
+     -0.0072
+    ]
+   },
+   "cdm_status": "surviving",
+   "wdm_status": "surviving"
+  },
+  {
+   "key": "median_alt",
+   "note": "ratio near the median with a firmer match (8 shared tracers); in group 1, outside the animated window",
+   "wdm_model": "wdm_khm0.99 (M_hm = 300 particle masses)",
+   "host_group_wdm": 1,
+   "wdm_branch_id": 1500000755,
+   "cdm_branch_id": 1500001248,
+   "match_method": "ids",
+   "n_shared_tracers": 8,
+   "cdm_m_peak": 898.0,
+   "wdm_m_peak": 958.0,
+   "ratio": 1.0668,
+   "cdm_m_a1": 471.0,
+   "wdm_m_a1": 562.0,
+   "cdm_pos_a1": {
+    "x": 98.2429,
+    "y": 64.905,
+    "window_xy": [
+     2.3448,
+     -3.8316
+    ]
+   },
+   "wdm_pos_a1": {
+    "x": 98.2979,
+    "y": 64.8572,
+    "window_xy": [
+     2.3451,
+     -3.8318
+    ]
+   },
+   "cdm_status": "surviving",
+   "wdm_status": "surviving"
+  },
+  {
+   "key": "striking",
+   "note": "a large shift (about 1.3); in the CDM-host-0 group (the animated region); ID match, 5 shared tracers",
+   "wdm_model": "wdm_khm0.99 (M_hm = 300 particle masses)",
+   "host_group_wdm": 0,
+   "wdm_branch_id": 1500000025,
+   "cdm_branch_id": 1500000529,
+   "match_method": "ids",
+   "n_shared_tracers": 5,
+   "cdm_m_peak": 1228.0,
+   "wdm_m_peak": 1596.0,
+   "ratio": 1.2997,
+   "cdm_m_a1": 47.0,
+   "wdm_m_a1": 1459.0,
+   "cdm_pos_a1": {
+    "x": 1627.3531,
+    "y": 816.8807,
+    "window_xy": [
+     -0.0096,
+     -0.0717
+    ]
+   },
+   "wdm_pos_a1": {
+    "x": 1627.4896,
+    "y": 816.6503,
+    "window_xy": [
+     -0.009,
+     -0.0728
+    ]
+   },
+   "cdm_status": "surviving",
+   "wdm_status": "surviving"
+  }
+ ],
+ "summary": {
+  "per_object_mpeak_ratio_median": {
+   "definition": "median WDM/CDM M_peak over matched counted-satellite pairs whose geometric-mean M_peak lies in 1.06-6.67 M_hm (M_hm = 300); +- pair-bootstrap error",
+   "seed1": {
+    "value": 1.064,
+    "err": 0.028,
+    "n_pairs": 467
+   },
+   "seed2": {
+    "value": 1.102,
+    "err": 0.03,
+    "n_pairs": 386
+   },
+   "cdm_repeat": {
+    "value": 1.0,
+    "err": 0.0,
+    "n_pairs": 483
+   },
+   "note": "match_seed*.txt give +-0.028 / +-0.030; figures_v3.json fig3 quotes +-0.027 / +-0.028 from a different bootstrap draw; recomputed medians from the pairs files: 1.0644, 1.1016, 1.0000"
+  },
+  "excess_window_ratio_raw": {
+   "definition": "N_WDM / N_CDM of satellites with own M_peak in 1.06-6.67 M_hm, 28 (seed 1) / 29 (seed 2) paired top-30 groups",
+   "seed1": {
+    "value": 1.17,
+    "err": 0.046
+   },
+   "seed2": {
+    "value": 1.069,
+    "err": 0.053
+   },
+   "combined": {
+    "value": 1.123,
+    "err": 0.034
+   }
+  },
+  "excess_window_ratio_recounted": {
+   "definition": "same window, each WDM satellite counted at its matched CDM partner's M_peak (unmatched keep their own)",
+   "seed1": {
+    "value": 0.902,
+    "err": 0.036
+   },
+   "seed2": {
+    "value": 0.864,
+    "err": 0.054
+   }
+  },
+  "sources": [
+   "D:/cargo-target/tmp/paper/review/excess/combine.txt",
+   "match_seed1.txt",
+   "match_seed2.txt",
+   "match_ctrlrep.txt"
+  ]
+ }
+}

@@ -1,0 +1,13 @@
+[package]
+name = "cosmo3d"
+version = "0.1.0"
+edition = "2024"
+description = "3D Gaussian-split P3M cosmological N-body (wgpu) with 2LPT LCDM/WDM ICs and COSMO3D1 snapshots"
+
+[dependencies]
+bytemuck = { version = "1.25.2", features = ["derive"] }
+pollster = "1.0.1"
+wgpu = "30.0.1"
+rayon = "1.12.0"
+rustfft = "6.4.1"
+num-complex = { version = "0.4.6", features = ["bytemuck"] }
